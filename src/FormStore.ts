@@ -1,0 +1,213 @@
+import {
+  ElementKind,
+  FormArrayControl,
+  type FormControl,
+  type ItemKey,
+  type ItemKind,
+  ValidationResultEnum,
+} from "@developing-out-of-curiosity-ts/object-form-model";
+import type { DomElement } from "./domAdapters.js";
+
+/** A form as the store uses it inside. Each field's types are only known outside, in `useTypedForm`. */
+interface AnyForm {
+  readonly controls: Readonly<Record<string, AnyControl>>;
+  updateField(field: string, element: DomElement, ...key: KeyArg): this;
+  removeElement(field: string, target?: DomElement | ItemKey): this;
+  markFocused(field: string, ...key: KeyArg): this;
+  markBlurred(field: string, ...key: KeyArg): this;
+  setControlValue(values: Readonly<Record<string, unknown>>): this;
+}
+
+/** The key of an item, only for a list. */
+type KeyArg = [key: ItemKey] | [];
+
+type AnyControl = FormControl<ElementKind> | FormArrayControl<ItemKind>;
+
+/** One element of the page: its field and, when the field has several elements, which one it is. */
+interface Registration {
+  readonly field: string;
+  /** The item's key in a list, or the option's value in a radio group. */
+  readonly part: ItemKey | undefined;
+  readonly handlers: Handlers;
+  element: DomElement | undefined;
+}
+
+interface Handlers {
+  readonly ref: (element: DomElement | null) => void;
+  readonly onChange: (event: { readonly currentTarget: DomElement }) => void;
+  readonly onFocus: () => void;
+  readonly onBlur: () => void;
+}
+
+/**
+ * Holds the current form outside React, so an event always changes the latest one. React reads it with
+ * `useSyncExternalStore`. It knows nothing about hooks or components.
+ */
+export class FormStore<Form extends object> {
+  private readonly listeners = new Set<() => void>();
+  private readonly registrations = new Map<string, Registration>();
+
+  constructor(private form: Form) {}
+
+  readonly getForm = (): Form => this.form;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  /** Replaces the form with the one that `change` returns. */
+  readonly update = (change: (form: Form) => Form): void => {
+    const next = change(this.form);
+    if (next === this.form) return;
+    this.form = next;
+    this.listeners.forEach((listener) => listener());
+  };
+
+  /** The props of an element. The handlers are always the same ones, so React doesn't attach the element again. */
+  propsOf(field: string, part?: ItemKey): Handlers & Readonly<Record<string, unknown>> {
+    const { handlers } = this.registrationOf(field, part);
+    const control = this.anyForm.controls[field] as AnyControl;
+    const own = this.controlOf(field, part);
+    const isInvalid = own?.isTouched === true && own.validationState.result === ValidationResultEnum.Invalid;
+    return {
+      ...(own?.attributes ?? { name: control.name, ...typeOf(control.kind) }),
+      ...valueProps(control.kind, own, part),
+      ...handlers,
+      "aria-invalid": isInvalid || undefined,
+    };
+  }
+
+  /**
+   * Reads every element again after React renders. That is how the form knows that the app disabled one, or changed
+   * the options of a select.
+   */
+  readonly sync = (): void => {
+    this.change((form) =>
+      [...this.registrations.values()].reduce((current, registration) => {
+        const { field, part, element } = registration;
+        const control = controlIn(current, field, part);
+        // Without a control, the item was removed and its element is about to be unmounted.
+        if (element === undefined || control === undefined) return current;
+        clearLeftovers(element, control);
+        if (!canShow(element, control) && element.disabled === control.isDisabled) return current;
+        return readElement(current, registration, element);
+      }, form),
+    );
+  };
+
+  private get anyForm(): AnyForm {
+    return this.form as unknown as AnyForm;
+  }
+
+  private change(change: (form: AnyForm) => AnyForm): void {
+    this.update((form) => change(form as unknown as AnyForm) as unknown as Form);
+  }
+
+  private controlOf(field: string, part: ItemKey | undefined): FormControl<ElementKind> | undefined {
+    return controlIn(this.anyForm, field, part);
+  }
+
+  private registrationOf(field: string, part: ItemKey | undefined): Registration {
+    const id = JSON.stringify([field, part]);
+    const existing = this.registrations.get(id);
+    if (existing) return existing;
+
+    const key = keyArg(this.anyForm.controls[field] as AnyControl, part);
+    const registration: Registration = {
+      field,
+      part,
+      element: undefined,
+      handlers: {
+        ref: (element) => {
+          const previous = registration.element;
+          registration.element = element ?? undefined;
+          if (element !== null) this.change((form) => readElement(form, registration, element));
+          else this.change((form) => form.removeElement(field, key[0] ?? previous));
+        },
+        onChange: ({ currentTarget }) => this.change((form) => form.updateField(field, currentTarget, ...key)),
+        onFocus: () => this.change((form) => form.markFocused(field, ...key)),
+        onBlur: () => this.change((form) => form.markBlurred(field, ...key)),
+      },
+    };
+    this.registrations.set(id, registration);
+    return registration;
+  }
+}
+
+function keyArg(control: AnyControl, part: ItemKey | undefined): KeyArg {
+  return control instanceof FormArrayControl && part !== undefined ? [part] : [];
+}
+
+function controlIn(form: AnyForm, field: string, part: ItemKey | undefined): FormControl<ElementKind> | undefined {
+  const control = form.controls[field] as AnyControl;
+  if (!(control instanceof FormArrayControl)) return control;
+  return control.items.find((item) => item.key === part)?.control as FormControl<ElementKind> | undefined;
+}
+
+/** The form after reading an element. A value that the element can't show yet is kept. */
+function readElement(form: AnyForm, { field, part }: Registration, element: DomElement): AnyForm {
+  const control = form.controls[field] as AnyControl;
+  const own = controlIn(form, field, part);
+  const next = form.updateField(field, element, ...keyArg(control, part));
+  return own === undefined || canShow(element, own) ? next : next.setControlValue({ [field]: control.controlValue });
+}
+
+/**
+ * Whether the element can show the control's value. A select can't when the option isn't there yet (for example,
+ * the options are still loading), and a file input never shows files that the user didn't choose.
+ */
+function canShow(element: DomElement, control: FormControl<ElementKind>): boolean {
+  const value: unknown = control.controlValue;
+  if (element instanceof HTMLSelectElement) {
+    const options = [...element.options].map((option) => option.value);
+    return [value].flat().every((selected) => selected === "" || options.includes(selected as string));
+  }
+  if (control.kind === ElementKind.File) {
+    const shown = [...((element as HTMLInputElement).files ?? [])];
+    const files = value as readonly File[];
+    return files.length === shown.length && files.every((file, i) => file === shown[i]);
+  }
+  return true;
+}
+
+/**
+ * Empties an element whose value the form removed, in the two cases where React can't: chosen files, and text that
+ * isn't a number or a date (its `value` is already "", so React sees nothing to change).
+ */
+function clearLeftovers(element: DomElement, control: FormControl<ElementKind>): void {
+  if (!(element instanceof HTMLInputElement)) return;
+  const { data } = control;
+  const hasOldText = element.validity.badInput && "badInput" in data && !data.badInput && data.value === "";
+  const hasOldFiles = "files" in data && data.files.length === 0 && (element.files?.length ?? 0) > 0;
+  if (hasOldText || hasOldFiles) element.value = "";
+}
+
+/** The `type` of an input whose item doesn't exist until the element is read. */
+function typeOf(kind: ElementKind): { readonly type?: string; readonly multiple?: true } {
+  if (kind === ElementKind.SelectMultiple) return { multiple: true };
+  return kind.startsWith("input:") ? { type: kind.slice("input:".length) } : {};
+}
+
+function valueProps(
+  kind: ElementKind,
+  control: FormControl<ElementKind> | undefined,
+  part: ItemKey | undefined,
+): Readonly<Record<string, unknown>> {
+  const value: unknown = control?.controlValue;
+  switch (kind) {
+    case ElementKind.RadioGroup:
+      return { value: part, checked: value === part };
+    case ElementKind.Checkbox:
+      return { checked: value ?? false };
+    case ElementKind.File:
+      return {};
+    case ElementKind.Select:
+      return { value: value ?? "" };
+    case ElementKind.SelectMultiple:
+      return { value: value ?? [] };
+    default:
+      // The text of the element, not its value: "1.50" must not become "1.5" while the user types.
+      return { value: control && "value" in control.data ? control.data.value : "" };
+  }
+}
