@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { defineForm, ElementKind, ToPayloadError, useTypedForm, ValidationResultEnum } from "../src/index.js";
-import { Field, FormState, layout } from "./FormState.js";
+import {
+  defineForm,
+  ElementKind,
+  ToPayloadError,
+  useTypedForm,
+  ValidationResultEnum,
+} from "../src/index.js";
+import { FormState } from "./FormState.js";
+import "./stories.css";
 
 const meta: Meta = { title: "Hooks/useTypedForm" };
 export default meta;
@@ -26,12 +33,16 @@ const accountForm = defineForm<Account>()({
     email: {
       kind: ElementKind.Email,
       toPayload: ({ controlValue }) => controlValue,
-      rules: { required: { parameter: true, message: "Write your email" }, type: { message: "That is not an email" } },
+      rules: {
+        required: { parameter: true, message: "Write your email" },
+        type: { message: "That is not an email" },
+      },
     },
     age: {
       kind: ElementKind.Number,
       toPayload: ({ controlValue }) => {
-        if (Number.isNaN(controlValue)) throw new ToPayloadError("Write your age");
+        if (Number.isNaN(controlValue))
+          throw new ToPayloadError("Write your age");
         return controlValue;
       },
       rules: {
@@ -48,9 +59,15 @@ const accountForm = defineForm<Account>()({
     password: {
       kind: ElementKind.Password,
       toPayload: ({ controlValue }) => controlValue,
-      rules: { required: { parameter: true, message: "Write a password" }, minLength: { parameter: 8, message: "At least 8 characters" } },
+      rules: {
+        required: { parameter: true, message: "Write a password" },
+        minLength: { parameter: 8, message: "At least 8 characters" },
+      },
     },
-    confirmPassword: { kind: ElementKind.Password, toPayload: ({ controlValue }) => controlValue },
+    confirmPassword: {
+      kind: ElementKind.Password,
+      toPayload: ({ controlValue }) => controlValue,
+    },
     terms: {
       kind: ElementKind.Checkbox,
       toPayload: ({ controlValue }) => controlValue,
@@ -62,7 +79,8 @@ const accountForm = defineForm<Account>()({
       on("password", "controlValue", (password, confirmPassword) =>
         confirmPassword.setCustomRule({
           name: "matchesPassword",
-          validate: ({ controlValue }) => (controlValue === password ? Valid : Invalid),
+          validate: ({ controlValue }) =>
+            controlValue === password ? Valid : Invalid,
           message: "The passwords are different",
         }),
       ),
@@ -72,33 +90,43 @@ const accountForm = defineForm<Account>()({
 function SignUpForm() {
   const { form, register, handleSubmit, update } = useTypedForm(accountForm);
   const [sent, setSent] = useState<Account>();
-  const { controls } = form;
   return (
-    <div style={layout}>
-      <form noValidate onSubmit={handleSubmit(setSent, () => setSent(undefined))}>
-        <Field label="Email" control={controls.email}>
+    <div className="story">
+      <button onClick={() => form.controls.age.focusElement()}>Focus age</button>
+      <form
+        noValidate
+        onSubmit={handleSubmit(setSent, () => setSent(undefined))}
+      >
+        <label>
+          Email
           <input {...register("email")} />
-        </Field>
-        <Field label="Age (try 1e)" control={controls.age}>
+        </label>
+        <label>
+          Age (try 1e)
           <input {...register("age")} />
-        </Field>
-        <Field label="Plan" control={controls.plan}>
-          <span>
-            <input aria-label="Basic" {...register("plan", "basic")} /> Basic{" "}
-            <input aria-label="Pro" {...register("plan", "pro")} /> Pro
-          </span>
-        </Field>
-        <Field label="Password" control={controls.password}>
+        </label>
+        <fieldset>
+          <legend>Plan</legend>
+          <input aria-label="Basic" {...register("plan", "basic")} /> Basic{" "}
+          <input aria-label="Pro" {...register("plan", "pro")} /> Pro
+        </fieldset>
+        <label>
+          Password
           <input {...register("password")} />
-        </Field>
-        <Field label="Repeat the password" control={controls.confirmPassword}>
+        </label>
+        <label>
+          Repeat the password
           <input {...register("confirmPassword")} />
-        </Field>
-        <Field label="I accept the terms" control={controls.terms}>
-          <input {...register("terms")} style={{ justifySelf: "start" }} />
-        </Field>
+        </label>
+        <label>
+          I accept the terms
+          <input {...register("terms")} />
+        </label>
         <button>Send</button>{" "}
-        <button type="button" onClick={() => update((current) => current.reset())}>
+        <button
+          type="button"
+          onClick={() => update((current) => current.reset())}
+        >
           Reset
         </button>
         {sent && <p role="status">Sent for {sent.email}</p>}
@@ -124,14 +152,23 @@ const contactForm = defineForm<Contact>()({
       kind: ElementKind.Email,
       array: true,
       toPayload: ({ items }) => items.map((item) => item.controlValue),
-      rules: { required: { parameter: true, message: "Write it or remove it" }, type: { message: "That is not an email" } },
-      arrayRules: { required: { parameter: true, message: "Add an email" }, maxLength: { parameter: 3, message: "Three at most" } },
+      rules: {
+        required: { parameter: true, message: "Write it or remove it" },
+        type: { message: "That is not an email" },
+      },
+      arrayRules: {
+        required: { parameter: true, message: "Add an email" },
+        maxLength: { parameter: 3, message: "Three at most" },
+      },
     },
     colors: {
       kind: ElementKind.Checkbox,
       array: true,
-      toPayload: ({ items }) => items.filter((item) => item.checked).map((item) => String(item.key)),
-      arrayRules: { minLength: { parameter: 2, message: "Choose two or more" } },
+      toPayload: ({ items }) =>
+        items.filter((item) => item.checked).map((item) => String(item.key)),
+      arrayRules: {
+        minLength: { parameter: 2, message: "Choose two or more" },
+      },
     },
   },
 });
@@ -139,23 +176,25 @@ const contactForm = defineForm<Contact>()({
 function ListsForm() {
   const { form, register, handleSubmit, update } = useTypedForm(contactForm);
   const [nextKey, setNextKey] = useState(1);
-  const { emails, colors } = form.controls;
   const addEmail = () => {
     update((current) => current.addItem("emails", nextKey));
     setNextKey(nextKey + 1);
   };
   return (
-    <div style={layout}>
+    <div className="story">
       <form noValidate onSubmit={handleSubmit(() => {})}>
-        {emails.items.map(({ key, control }) => (
-          <Field key={key} label={`Email ${key}`} control={control}>
-            <span>
-              <input aria-label={`Email ${key}`} {...register("emails", key)} />{" "}
-              <button type="button" onClick={() => update((current) => current.removeItem("emails", key))}>
-                Remove {key}
-              </button>
-            </span>
-          </Field>
+        {form.controls.emails.items.map(({ key }) => (
+          <div key={key}>
+            <input aria-label={`Email ${key}`} {...register("emails", key)} />{" "}
+            <button
+              type="button"
+              onClick={() =>
+                update((current) => current.removeItem("emails", key))
+              }
+            >
+              Remove {key}
+            </button>
+          </div>
         ))}
         <button type="button" onClick={addEmail}>
           Add an email
@@ -167,9 +206,6 @@ function ListsForm() {
               <input {...register("colors", color)} /> {color}{" "}
             </label>
           ))}
-          {colors.isTouched && colors.validationState.errorsState.minLength?.result === Invalid && (
-            <small role="alert">Choose two or more</small>
-          )}
         </fieldset>
         <button>Send</button>
       </form>
@@ -192,9 +228,20 @@ interface Profile {
 
 const profileForm = defineForm<Profile>()({
   fields: {
-    name: { kind: ElementKind.Text, toPayload: ({ controlValue }) => controlValue, rules: { required: { parameter: true } } },
-    country: { kind: ElementKind.Select, toPayload: ({ controlValue }) => controlValue },
-    birthday: { kind: ElementKind.Date, toPayload: ({ controlValue }) => controlValue, rules: { max: { parameter: "2026-12-31" } } },
+    name: {
+      kind: ElementKind.Text,
+      toPayload: ({ controlValue }) => controlValue,
+      rules: { required: { parameter: true } },
+    },
+    country: {
+      kind: ElementKind.Select,
+      toPayload: ({ controlValue }) => controlValue,
+    },
+    birthday: {
+      kind: ElementKind.Date,
+      toPayload: ({ controlValue }) => controlValue,
+      rules: { max: { parameter: "2026-12-31" } },
+    },
     photos: {
       kind: ElementKind.File,
       toPayload: ({ controlValue }) => [...controlValue],
@@ -212,28 +259,36 @@ function SavedDataForm() {
     return () => clearTimeout(timer);
   }, []);
   return (
-    <div style={layout}>
+    <div className="story">
       <form noValidate>
-        <Field label="Name" control={form.controls.name}>
+        <label>
+          Name
           <input {...register("name")} disabled={isSaving} />
-        </Field>
-        <Field label="Country (its options take one second to load)" control={form.controls.country}>
+        </label>
+        <label>
+          Country (its options take one second to load)
           <select {...register("country")} disabled={isSaving}>
             {countries.map((country) => (
               <option key={country}>{country}</option>
             ))}
           </select>
-        </Field>
-        <Field label="Birthday" control={form.controls.birthday}>
+        </label>
+        <label>
+          Birthday
           <input {...register("birthday")} disabled={isSaving} />
-        </Field>
-        <Field label="Photos" control={form.controls.photos}>
+        </label>
+        <label>
+          Photos
           <input multiple {...register("photos")} disabled={isSaving} />
-        </Field>
+        </label>
         <button type="button" onClick={() => setIsSaving(!isSaving)}>
           {isSaving ? "Enable" : "Disable"} every field
         </button>{" "}
-        <button type="button" disabled={!form.hasChanged} onClick={() => update((current) => current.reset())}>
+        <button
+          type="button"
+          disabled={!form.hasChanged}
+          onClick={() => update((current) => current.reset())}
+        >
           Undo the changes
         </button>
       </form>

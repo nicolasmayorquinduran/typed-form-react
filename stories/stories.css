@@ -1,0 +1,35 @@
+.story {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 32px;
+  font-family: system-ui;
+}
+
+.story > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.story label,
+.story fieldset {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.story label input:not([type="checkbox"]),
+.story label select {
+  display: block;
+  margin-top: 4px;
+}
+
+/* `register` sets it once the field is touched and invalid. The reasons are in the panel. */
+.story [aria-invalid="true"] {
+  outline: 2px solid #b91c1c;
+}
+
+.story pre {
+  background: #f4f4f5;
+  padding: 16px;
+  border-radius: 8px;
+  font-size: 12px;
+}

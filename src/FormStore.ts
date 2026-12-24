@@ -46,6 +46,8 @@ interface Handlers {
 export class FormStore<Form extends object> {
   private readonly listeners = new Set<() => void>();
   private readonly registrations = new Map<string, Registration>();
+  /** Radios that left the page, until it's known whether the rest of their group left too. */
+  private readonly detachedRadios = new Map<Registration, DomElement>();
 
   constructor(private form: Form) {}
 
@@ -83,6 +85,7 @@ export class FormStore<Form extends object> {
    * the options of a select.
    */
   readonly sync = (): void => {
+    this.removeDetachedRadios();
     this.change((form) =>
       [...this.registrations.values()].reduce((current, registration) => {
         const { field, part, element } = registration;
@@ -94,6 +97,27 @@ export class FormStore<Form extends object> {
         return readElement(current, registration, element);
       }, form),
     );
+  };
+
+  /** React detaches a hidden group one radio at a time. Only when all of them leave does the group keep its value. */
+  private detachRadio(registration: Registration, element: DomElement): void {
+    const { field } = registration;
+    this.detachedRadios.set(registration, element);
+    const group = [...this.registrations.values()].filter((radio) => radio.field === field);
+    if (group.some((radio) => radio.element !== undefined)) {
+      // `sync` does it after this render. If only a child component rendered, there is no `sync`.
+      queueMicrotask(this.removeDetachedRadios);
+      return;
+    }
+    group.forEach((radio) => this.detachedRadios.delete(radio));
+    this.change((form) => form.removeElement(field));
+  }
+
+  /** The options of the radios that left while others of their group stayed. */
+  private readonly removeDetachedRadios = (): void => {
+    const detached = [...this.detachedRadios];
+    this.detachedRadios.clear();
+    this.change((form) => detached.reduce((current, [{ field }, element]) => current.removeElement(field, element), form));
   };
 
   private get anyForm(): AnyForm {
@@ -122,8 +146,11 @@ export class FormStore<Form extends object> {
         ref: (element) => {
           const previous = registration.element;
           registration.element = element ?? undefined;
-          if (element !== null) this.change((form) => readElement(form, registration, element));
-          else this.change((form) => form.removeElement(field, key[0] ?? previous));
+          if (element !== null) {
+            this.detachedRadios.delete(registration);
+            this.change((form) => readElement(form, registration, element));
+          } else if (previous?.type === "radio") this.detachRadio(registration, previous);
+          else this.change((form) => form.removeElement(field, ...key));
         },
         onChange: ({ currentTarget }) => this.change((form) => form.updateField(field, currentTarget, ...key)),
         onFocus: () => this.change((form) => form.markFocused(field, ...key)),

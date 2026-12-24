@@ -312,6 +312,76 @@ describe("a field that is only shown sometimes", () => {
   });
 });
 
+describe.each([
+  { name: "normal", wrapper: undefined },
+  { name: "StrictMode", wrapper: StrictMode },
+])("a radio group whose radios leave the page ($name)", ({ wrapper }) => {
+  const seen = vi.fn<(plan: string) => void>();
+  const form = defineForm<{ plan: string; notes: string }>()({
+    fields: {
+      plan: { kind: ElementKind.RadioGroup, toPayload: ({ controlValue }) => controlValue },
+      notes: { kind: ElementKind.Text, toPayload: ({ controlValue }) => controlValue },
+    },
+    subscriptions: {
+      notes: ({ on }) =>
+        on("plan", "controlValue", (plan, notes) => {
+          seen(plan);
+          return notes;
+        }),
+    },
+  });
+  const usePlanForm = () => useTypedForm(form);
+  let planHook: ReturnType<typeof usePlanForm>;
+
+  function Plan({ options }: { readonly options: readonly string[] }) {
+    planHook = usePlanForm();
+    return options.map((option) => <input key={option} aria-label={option} {...planHook.register("plan", option)} />);
+  }
+
+  /** The state is in the child, so the component with the hook doesn't render again. */
+  function Child({ register }: Pick<ReturnType<typeof usePlanForm>, "register">) {
+    const [hasPro, setHasPro] = useState(true);
+    return (
+      <>
+        <input aria-label="basic" {...register("plan", "basic")} />
+        {hasPro && <input aria-label="pro" {...register("plan", "pro")} />}
+        <button onClick={() => setHasPro(false)}>Without pro</button>
+      </>
+    );
+  }
+
+  it.each(["basic", "pro"])("keeps the value %s while the whole group is hidden", async (option) => {
+    const { rerender } = render(<Plan options={["basic", "pro"]} />, { wrapper });
+    await userEvent.click(input(option));
+    seen.mockClear();
+
+    rerender(<Plan options={[]} />);
+    expect(planHook.form.controls.plan.controlValue).toBe(option);
+    rerender(<Plan options={["basic", "pro"]} />);
+    expect(input(option).checked).toBe(true);
+    expect(planHook.form.controls.plan.validationState.result).toBe(ValidationResultEnum.Valid);
+    expect(seen).not.toHaveBeenCalled(); // the other fields never see it empty
+  });
+
+  it("loses the value when only the checked radio leaves", async () => {
+    const { rerender } = render(<Plan options={["basic", "pro"]} />, { wrapper });
+    await userEvent.click(input("pro"));
+    rerender(<Plan options={["basic"]} />);
+    expect(planHook.form.controls.plan.controlValue).toBe("");
+  });
+
+  it("also when only a child component renders", async () => {
+    function Parent() {
+      planHook = usePlanForm();
+      return <Child register={planHook.register} />;
+    }
+    render(<Parent />, { wrapper });
+    await userEvent.click(input("pro"));
+    await userEvent.click(screen.getByText("Without pro"));
+    expect(planHook.form.controls.plan.data).toMatchObject({ controlValue: "", options: [{ value: "basic" }] });
+  });
+});
+
 it("checks the names and the extra argument of register", () => {
   render(<UserForm />);
   const { register } = hook;

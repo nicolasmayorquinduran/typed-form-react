@@ -1,6 +1,6 @@
 # object-form-react
 
-Typed forms for React, built on [object-form-model](../object-form-model). The core holds the form's state, its rules and its payload; this package connects it with the elements of the page.
+Typed forms for React, built on [object-form-model](https://github.com/nicolasmayorquinduran/object-form-model). The core holds the form's state, its rules and its payload; this package connects it with the elements of the page.
 
 It isn't published yet: `object-form-model` is installed from its local folder, next to this one.
 
@@ -50,6 +50,7 @@ function UserForm() {
 
 - **`noValidate`** goes on the `<form>`. Without it, the browser stops the submission and shows its own messages.
 - **Initial values:** `useTypedForm(userForm.patchControlValue(savedUser))`. Like in `useState`, only the first one counts. For data that arrives later, call `update((form) => form.patchControlValue(savedUser))`.
+- **Hidden fields** keep their value, a whole radio group included. If only the checked radio leaves, its value goes with it.
 - **Disabled:** put `disabled` on the element. The form reads it.
 - **Leave space for the errors.** Fields are touched on blur. If a message that appears then moves the page, the click that caused the blur can miss its button.
 - **Your own handlers** go in the element after `register`, and replace the ones it gives. Call both: `onBlur={(event) => { props.onBlur(event); … }}`.
@@ -75,5 +76,6 @@ src/
   domAdapters.ts    # How each element is read
   FormStore.ts      # The current form and its elements. No hooks: headless components can share it
   useTypedForm.ts   # The hook
+  types.ts          # What register takes and returns
 stories/
 ```
