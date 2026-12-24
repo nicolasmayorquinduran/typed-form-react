@@ -5,7 +5,7 @@ import {
   type ShapesOf,
   type Subscriptions,
   type TypedFormConfig,
-} from "@developing-out-of-curiosity-ts/object-form-model";
+} from "@developing-out-of-curiosity-ts/typed-form";
 import { domAdapters, type DomElements } from "./domAdapters.js";
 
 /**

@@ -1,8 +1,8 @@
 {
-  "name": "@developing-out-of-curiosity-ts/object-form-react",
+  "name": "@developing-out-of-curiosity-ts/typed-form-react",
   "version": "0.0.1",
   "private": true,
-  "description": "React hooks for typed forms, built on object-form-model",
+  "description": "React hooks for typed forms, built on typed-form",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -24,7 +24,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@developing-out-of-curiosity-ts/object-form-model": "file:../object-form-model"
+    "@developing-out-of-curiosity-ts/typed-form": "file:../object-form-model"
   },
   "peerDependencies": {
     "react": ">=18"

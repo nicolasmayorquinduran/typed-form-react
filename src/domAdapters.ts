@@ -1,4 +1,4 @@
-import { ElementAdapter, type ElementHandle, type FrameworkAdapters } from "@developing-out-of-curiosity-ts/object-form-model";
+import { ElementAdapter, type ElementHandle, type FrameworkAdapters } from "@developing-out-of-curiosity-ts/typed-form";
 
 export interface DomElements {
   readonly input: HTMLInputElement;

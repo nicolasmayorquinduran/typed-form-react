@@ -7,7 +7,7 @@ import type {
   FilesKind,
   ItemKey,
   TagFor,
-} from "@developing-out-of-curiosity-ts/object-form-model";
+} from "@developing-out-of-curiosity-ts/typed-form";
 import type { DomElements } from "./domAdapters.js";
 
 /** What `register` takes besides the field: the item's key in a list, or the option's value in a radio group. */

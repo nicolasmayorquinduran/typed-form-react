@@ -1,13 +1,13 @@
-# object-form-react
+# typed-form-react
 
-Typed forms for React, built on [object-form-model](https://github.com/nicolasmayorquinduran/object-form-model). The core holds the form's state, its rules and its payload; this package connects it with the elements of the page.
+Typed forms for React, built on [typed-form](https://github.com/nicolasmayorquinduran/typed-form). The core holds the form's state, its rules and its payload; this package connects it with the elements of the page.
 
-It isn't published yet: `object-form-model` is installed from its local folder, next to this one.
+It isn't published yet: `typed-form` is installed from its local folder, `../object-form-model`.
 
 ## Use
 
 ```tsx
-import { defineForm, ElementKind, useTypedForm } from "@developing-out-of-curiosity-ts/object-form-react";
+import { defineForm, ElementKind, useTypedForm } from "@developing-out-of-curiosity-ts/typed-form-react";
 
 interface User { name: string; plan: string; emails: string[] }
 
@@ -66,7 +66,7 @@ function UserForm() {
 | `npm test` | tests, on real forms |
 | `npm run build` | the package, in `dist` |
 
-After changing `object-form-model`, run `npm run build` in its folder: this package reads its `dist`.
+After changing `typed-form`, run `npm run build` in its folder: this package reads its `dist`.
 
 ## Structure
 

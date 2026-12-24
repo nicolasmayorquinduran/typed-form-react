@@ -4,7 +4,7 @@ import {
   type FieldShapes,
   type FocusInvalidResult,
   type TypedForm,
-} from "@developing-out-of-curiosity-ts/object-form-model";
+} from "@developing-out-of-curiosity-ts/typed-form";
 import type { DomElements } from "./domAdapters.js";
 import { FormStore } from "./FormStore.js";
 import type { FieldProps, RegisterArg } from "./types.js";

@@ -5,7 +5,7 @@ import {
   type ItemKey,
   type ItemKind,
   ValidationResultEnum,
-} from "@developing-out-of-curiosity-ts/object-form-model";
+} from "@developing-out-of-curiosity-ts/typed-form";
 import type { DomElement } from "./domAdapters.js";
 
 /** A form as the store uses it inside. Each field's types are only known outside, in `useTypedForm`. */

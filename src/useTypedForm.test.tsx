@@ -4,7 +4,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineForm, ElementKind, PayloadError, useTypedForm, ValidationResultEnum } from "./index.js";
 
-// Real forms, used like a person does. What the core does is tested in object-form-model.
+// Real forms, used like a person does. What the core does is tested in typed-form.
 
 afterEach(cleanup);
 
