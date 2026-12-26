@@ -24,7 +24,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@developing-out-of-curiosity-ts/typed-form": "file:../object-form-model"
+    "@developing-out-of-curiosity-ts/typed-form": "^0.0.1"
   },
   "peerDependencies": {
     "react": ">=18"

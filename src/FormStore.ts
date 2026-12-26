@@ -1,4 +1,5 @@
 import {
+  type AnyComponentAdapter,
   ElementKind,
   FormArrayControl,
   type FormControl,
@@ -6,11 +7,12 @@ import {
   type ItemKind,
   ValidationResultEnum,
 } from "@developing-out-of-curiosity-ts/typed-form";
-import type { DomElement } from "./domAdapters.js";
+import type { DomElement } from "./types.js";
 
 /** A form as the store uses it inside. Each field's types are only known outside, in `useTypedForm`. */
 interface AnyForm {
   readonly controls: Readonly<Record<string, AnyControl>>;
+  adapterOf(field: string): AnyComponentAdapter;
   updateField(field: string, element: DomElement, ...key: KeyArg): this;
   removeElement(field: string, target?: DomElement | ItemKey): this;
   markFocused(field: string, ...key: KeyArg): this;
@@ -66,11 +68,23 @@ export class FormStore<Form extends object> {
     this.listeners.forEach((listener) => listener());
   };
 
+  get names(): readonly string[] {
+    return Object.keys(this.anyForm.controls);
+  }
+
+  controlOf(field: string): AnyControl {
+    return this.anyForm.controls[field] as AnyControl;
+  }
+
+  adapterOf(field: string): AnyComponentAdapter {
+    return this.anyForm.adapterOf(field);
+  }
+
   /** The props of an element. The handlers are always the same ones, so React doesn't attach the element again. */
   propsOf(field: string, part?: ItemKey): Handlers & Readonly<Record<string, unknown>> {
     const { handlers } = this.registrationOf(field, part);
-    const control = this.anyForm.controls[field] as AnyControl;
-    const own = this.controlOf(field, part);
+    const control = this.controlOf(field);
+    const own = controlIn(this.anyForm, field, part);
     const isInvalid = own?.isTouched === true && own.validationState.result === ValidationResultEnum.Invalid;
     return {
       ...(own?.attributes ?? { name: control.name, ...typeOf(control.kind) }),
@@ -86,8 +100,17 @@ export class FormStore<Form extends object> {
    */
   readonly sync = (): void => {
     this.removeDetachedRadios();
+    this.readAgain([...this.registrations.values()]);
+  };
+
+  /** The same for one field, when only its component renders. The radios that left wait for `detachRadio`. */
+  readonly syncField = (field: string): void => {
+    this.readAgain([...this.registrations.values()].filter((registration) => registration.field === field));
+  };
+
+  private readAgain(registrations: readonly Registration[]): void {
     this.change((form) =>
-      [...this.registrations.values()].reduce((current, registration) => {
+      registrations.reduce((current, registration) => {
         const { field, part, element } = registration;
         const control = controlIn(current, field, part);
         // Without a control, the item was removed and its element is about to be unmounted.
@@ -97,7 +120,7 @@ export class FormStore<Form extends object> {
         return readElement(current, registration, element);
       }, form),
     );
-  };
+  }
 
   /** React detaches a hidden group one radio at a time. Only when all of them leave does the group keep its value. */
   private detachRadio(registration: Registration, element: DomElement): void {
@@ -128,16 +151,12 @@ export class FormStore<Form extends object> {
     this.update((form) => change(form as unknown as AnyForm) as unknown as Form);
   }
 
-  private controlOf(field: string, part: ItemKey | undefined): FormControl<ElementKind> | undefined {
-    return controlIn(this.anyForm, field, part);
-  }
-
   private registrationOf(field: string, part: ItemKey | undefined): Registration {
     const id = JSON.stringify([field, part]);
     const existing = this.registrations.get(id);
     if (existing) return existing;
 
-    const key = keyArg(this.anyForm.controls[field] as AnyControl, part);
+    const key = keyArg(this.controlOf(field), part);
     const registration: Registration = {
       field,
       part,

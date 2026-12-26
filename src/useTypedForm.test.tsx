@@ -2,7 +2,16 @@ import { StrictMode, useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { defineForm, ElementKind, PayloadError, useTypedForm, ValidationResultEnum } from "./index.js";
+import {
+  defineForm,
+  PayloadError,
+  ReactFieldsetAdapter,
+  ReactInputAdapter,
+  ReactSelectAdapter,
+  ReactTextareaAdapter,
+  useTypedForm,
+  ValidationResultEnum,
+} from "./index.js";
 
 // Real forms, used like a person does. What the core does is tested in typed-form.
 
@@ -24,25 +33,23 @@ interface User {
 const userForm = defineForm<User>()({
   fields: {
     name: {
-      kind: ElementKind.Text,
+      Adapter: new ReactInputAdapter({ type: "text" }),
       toPayload: ({ controlValue }) => controlValue,
       rules: { required: { parameter: true, message: "Tell us your name" }, maxLength: { parameter: 20 } },
     },
-    age: { kind: ElementKind.Number, toPayload: ({ controlValue }) => controlValue, rules: { min: { parameter: 18 } } },
-    bio: { kind: ElementKind.Textarea, toPayload: ({ controlValue }) => controlValue },
-    terms: { kind: ElementKind.Checkbox, toPayload: ({ controlValue }) => controlValue },
-    plan: { kind: ElementKind.RadioGroup, toPayload: ({ controlValue }) => controlValue },
-    country: { kind: ElementKind.Select, toPayload: ({ controlValue }) => controlValue },
-    languages: { kind: ElementKind.SelectMultiple, toPayload: ({ controlValue }) => [...controlValue] },
-    photos: { kind: ElementKind.File, toPayload: ({ controlValue }) => [...controlValue] },
+    age: { Adapter: new ReactInputAdapter({ type: "number" }), toPayload: ({ controlValue }) => controlValue, rules: { min: { parameter: 18 } } },
+    bio: { Adapter: new ReactTextareaAdapter(), toPayload: ({ controlValue }) => controlValue },
+    terms: { Adapter: new ReactInputAdapter({ type: "checkbox" }), toPayload: ({ controlValue }) => controlValue },
+    plan: { Adapter: new ReactFieldsetAdapter({ type: "radio" }), toPayload: ({ controlValue }) => controlValue },
+    country: { Adapter: new ReactSelectAdapter({ type: "select-one" }), toPayload: ({ controlValue }) => controlValue },
+    languages: { Adapter: new ReactSelectAdapter({ type: "select-multiple" }), toPayload: ({ controlValue }) => [...controlValue] },
+    photos: { Adapter: new ReactInputAdapter({ type: "file" }), toPayload: ({ controlValue }) => [...controlValue] },
     emails: {
-      kind: ElementKind.Email,
-      array: true,
+      Adapter: new ReactFieldsetAdapter({ type: "email" }),
       toPayload: ({ items }) => items.map((item) => item.controlValue),
     },
     colors: {
-      kind: ElementKind.Checkbox,
-      array: true,
+      Adapter: new ReactFieldsetAdapter({ type: "checkbox" }),
       toPayload: ({ items }) => items.filter((item) => item.checked).map((item) => String(item.key)),
     },
   },
@@ -291,7 +298,7 @@ describe("unreadable text, such as 1e in a number", () => {
 describe("a field that is only shown sometimes", () => {
   it("keeps its value while it is hidden", async () => {
     const form = defineForm<{ nickname: string }>()({
-      fields: { nickname: { kind: ElementKind.Text, toPayload: ({ controlValue }) => controlValue } },
+      fields: { nickname: { Adapter: new ReactInputAdapter({ type: "text" }), toPayload: ({ controlValue }) => controlValue } },
     });
     function Toggle() {
       const [isShown, setIsShown] = useState(true);
@@ -319,8 +326,8 @@ describe.each([
   const seen = vi.fn<(plan: string) => void>();
   const form = defineForm<{ plan: string; notes: string }>()({
     fields: {
-      plan: { kind: ElementKind.RadioGroup, toPayload: ({ controlValue }) => controlValue },
-      notes: { kind: ElementKind.Text, toPayload: ({ controlValue }) => controlValue },
+      plan: { Adapter: new ReactFieldsetAdapter({ type: "radio" }), toPayload: ({ controlValue }) => controlValue },
+      notes: { Adapter: new ReactInputAdapter({ type: "text" }), toPayload: ({ controlValue }) => controlValue },
     },
     subscriptions: {
       notes: ({ on }) =>

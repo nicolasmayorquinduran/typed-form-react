@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   defineForm,
-  ElementKind,
+  ReactFieldsetAdapter,
+  ReactSelectAdapter,
   ToPayloadError,
   useTypedForm,
   ValidationResultEnum,
 } from "../src/index.js";
+import { EmailInput, EmailList, LabeledInput } from "./adapters.js";
 import { FormState } from "./FormState.js";
 import "./stories.css";
 
@@ -31,7 +33,7 @@ interface Account {
 const accountForm = defineForm<Account>()({
   fields: {
     email: {
-      kind: ElementKind.Email,
+      Adapter: new EmailInput(),
       toPayload: ({ controlValue }) => controlValue,
       rules: {
         required: { parameter: true, message: "Write your email" },
@@ -39,7 +41,7 @@ const accountForm = defineForm<Account>()({
       },
     },
     age: {
-      kind: ElementKind.Number,
+      Adapter: new LabeledInput({ type: "number" }),
       toPayload: ({ controlValue }) => {
         if (Number.isNaN(controlValue))
           throw new ToPayloadError("Write your age");
@@ -52,12 +54,12 @@ const accountForm = defineForm<Account>()({
       },
     },
     plan: {
-      kind: ElementKind.RadioGroup,
+      Adapter: new ReactFieldsetAdapter({ type: "radio" }),
       toPayload: ({ controlValue }) => controlValue,
       rules: { required: { parameter: true, message: "Choose a plan" } },
     },
     password: {
-      kind: ElementKind.Password,
+      Adapter: new LabeledInput({ type: "password" }),
       toPayload: ({ controlValue }) => controlValue,
       rules: {
         required: { parameter: true, message: "Write a password" },
@@ -65,11 +67,11 @@ const accountForm = defineForm<Account>()({
       },
     },
     confirmPassword: {
-      kind: ElementKind.Password,
+      Adapter: new LabeledInput({ type: "password" }),
       toPayload: ({ controlValue }) => controlValue,
     },
     terms: {
-      kind: ElementKind.Checkbox,
+      Adapter: new LabeledInput({ type: "checkbox" }),
       toPayload: ({ controlValue }) => controlValue,
       rules: { required: { parameter: true, message: "Accept the terms" } },
     },
@@ -88,7 +90,7 @@ const accountForm = defineForm<Account>()({
 });
 
 function SignUpForm() {
-  const { form, register, handleSubmit, update } = useTypedForm(accountForm);
+  const { form, fields, handleSubmit, update } = useTypedForm(accountForm);
   const [sent, setSent] = useState<Account>();
   return (
     <div className="story">
@@ -97,31 +99,18 @@ function SignUpForm() {
         noValidate
         onSubmit={handleSubmit(setSent, () => setSent(undefined))}
       >
-        <label>
-          Email
-          <input {...register("email")} />
-        </label>
-        <label>
-          Age (try 1e)
-          <input {...register("age")} />
-        </label>
-        <fieldset>
-          <legend>Plan</legend>
-          <input aria-label="Basic" {...register("plan", "basic")} /> Basic{" "}
-          <input aria-label="Pro" {...register("plan", "pro")} /> Pro
-        </fieldset>
-        <label>
-          Password
-          <input {...register("password")} />
-        </label>
-        <label>
-          Repeat the password
-          <input {...register("confirmPassword")} />
-        </label>
-        <label>
-          I accept the terms
-          <input {...register("terms")} />
-        </label>
+        <fields.email label="Email" />
+        <fields.age label="Age (try 1e)" />
+        <fields.plan
+          legend="Plan"
+          options={[
+            { value: "basic", label: "Basic" },
+            { value: "pro", label: "Pro" },
+          ]}
+        />
+        <fields.password label="Password" />
+        <fields.confirmPassword label="Repeat the password" />
+        <fields.terms label="I accept the terms" />
         <button>Send</button>{" "}
         <button
           type="button"
@@ -149,8 +138,7 @@ interface Contact {
 const contactForm = defineForm<Contact>()({
   fields: {
     emails: {
-      kind: ElementKind.Email,
-      array: true,
+      Adapter: new EmailList(),
       toPayload: ({ items }) => items.map((item) => item.controlValue),
       rules: {
         required: { parameter: true, message: "Write it or remove it" },
@@ -162,8 +150,7 @@ const contactForm = defineForm<Contact>()({
       },
     },
     colors: {
-      kind: ElementKind.Checkbox,
-      array: true,
+      Adapter: new ReactFieldsetAdapter({ type: "checkbox" }),
       toPayload: ({ items }) =>
         items.filter((item) => item.checked).map((item) => String(item.key)),
       arrayRules: {
@@ -174,7 +161,7 @@ const contactForm = defineForm<Contact>()({
 });
 
 function ListsForm() {
-  const { form, register, handleSubmit, update } = useTypedForm(contactForm);
+  const { form, fields, handleSubmit, update } = useTypedForm(contactForm);
   const [nextKey, setNextKey] = useState(1);
   const addEmail = () => {
     update((current) => current.addItem("emails", nextKey));
@@ -183,30 +170,18 @@ function ListsForm() {
   return (
     <div className="story">
       <form noValidate onSubmit={handleSubmit(() => {})}>
-        {form.controls.emails.items.map(({ key }) => (
-          <div key={key}>
-            <input aria-label={`Email ${key}`} {...register("emails", key)} />{" "}
-            <button
-              type="button"
-              onClick={() =>
-                update((current) => current.removeItem("emails", key))
-              }
-            >
-              Remove {key}
-            </button>
-          </div>
-        ))}
+        <fields.emails
+          onRemove={(key) =>
+            update((current) => current.removeItem("emails", key))
+          }
+        />
         <button type="button" onClick={addEmail}>
           Add an email
         </button>
-        <fieldset>
-          <legend>Colors</legend>
-          {["red", "green", "blue"].map((color) => (
-            <label key={color}>
-              <input {...register("colors", color)} /> {color}{" "}
-            </label>
-          ))}
-        </fieldset>
+        <fields.colors
+          legend="Colors"
+          options={[{ value: "red" }, { value: "green" }, { value: "blue" }]}
+        />
         <button>Send</button>
       </form>
       <FormState form={form} />
@@ -229,21 +204,21 @@ interface Profile {
 const profileForm = defineForm<Profile>()({
   fields: {
     name: {
-      kind: ElementKind.Text,
+      Adapter: new LabeledInput({ type: "text" }),
       toPayload: ({ controlValue }) => controlValue,
       rules: { required: { parameter: true } },
     },
     country: {
-      kind: ElementKind.Select,
+      Adapter: new ReactSelectAdapter({ type: "select-one" }),
       toPayload: ({ controlValue }) => controlValue,
     },
     birthday: {
-      kind: ElementKind.Date,
+      Adapter: new LabeledInput({ type: "date" }),
       toPayload: ({ controlValue }) => controlValue,
       rules: { max: { parameter: "2026-12-31" } },
     },
     photos: {
-      kind: ElementKind.File,
+      Adapter: new LabeledInput({ type: "file" }),
       toPayload: ({ controlValue }) => [...controlValue],
       rules: { accept: { parameter: "image/*", message: "Only images" } },
     },
@@ -251,7 +226,7 @@ const profileForm = defineForm<Profile>()({
 }).patchControlValue({ name: "Ada", country: "co", birthday: "1990-12-10" });
 
 function SavedDataForm() {
-  const { form, register, update } = useTypedForm(profileForm);
+  const { form, fields, update } = useTypedForm(profileForm);
   const [countries, setCountries] = useState<readonly string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   useEffect(() => {
@@ -261,26 +236,17 @@ function SavedDataForm() {
   return (
     <div className="story">
       <form noValidate>
-        <label>
-          Name
-          <input {...register("name")} disabled={isSaving} />
-        </label>
+        <fields.name label="Name" disabled={isSaving} />
         <label>
           Country (its options take one second to load)
-          <select {...register("country")} disabled={isSaving}>
+          <fields.country disabled={isSaving}>
             {countries.map((country) => (
               <option key={country}>{country}</option>
             ))}
-          </select>
+          </fields.country>
         </label>
-        <label>
-          Birthday
-          <input {...register("birthday")} disabled={isSaving} />
-        </label>
-        <label>
-          Photos
-          <input multiple {...register("photos")} disabled={isSaving} />
-        </label>
+        <fields.birthday label="Birthday" disabled={isSaving} />
+        <fields.photos label="Photos" multiple disabled={isSaving} />
         <button type="button" onClick={() => setIsSaving(!isSaving)}>
           {isSaving ? "Enable" : "Disable"} every field
         </button>{" "}
