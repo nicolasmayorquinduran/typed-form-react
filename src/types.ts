@@ -1,14 +1,22 @@
-import type { FocusEventHandler, ChangeEventHandler, RefCallback } from "react";
+import type { ChangeEventHandler, FocusEventHandler, ReactNode, RefCallback } from "react";
 import type {
   CheckedKind,
   ControlAttributes,
   ElementKind,
   FieldShape,
+  FieldShapes,
   FilesKind,
   ItemKey,
   TagFor,
 } from "@developing-out-of-curiosity-ts/typed-form";
-import type { DomElements } from "./domAdapters.js";
+
+export interface DomElements {
+  readonly input: HTMLInputElement;
+  readonly textarea: HTMLTextAreaElement;
+  readonly select: HTMLSelectElement;
+}
+
+export type DomElement = DomElements[keyof DomElements];
 
 /** What `register` takes besides the field: the item's key in a list, or the option's value in a radio group. */
 export type RegisterArg<Shape extends FieldShape> = Shape["array"] extends true
@@ -35,10 +43,20 @@ interface EventProps<Element> {
   readonly onBlur: FocusEventHandler<Element>;
 }
 
-/** Everything the element of a field needs. Spread it: `<input {...register("email")} />`. */
-export type FieldProps<Kind extends ElementKind> = ControlAttributes &
-  ValueProps<Kind> &
-  EventProps<DomElements[TagFor<Kind>]> & {
+/** The props of any field that uses this element, whatever its kind. */
+export type ElementProps<Element extends DomElement> = ControlAttributes &
+  EventProps<Element> & {
     /** `true` once the field is touched and invalid. */
     readonly "aria-invalid": true | undefined;
   };
+
+/** Everything the element of a field needs. Spread it: `<input {...register("email")} />`. */
+export type FieldProps<Kind extends ElementKind> = ElementProps<DomElements[TagFor<Kind>]> & ValueProps<Kind>;
+
+/** The props that the app gives to the component of a field, from what its adapter's `render` takes. */
+type UiOf<Shape extends FieldShape> = Shape["context"] extends { readonly ui: infer Ui } ? Ui : object;
+
+/** One component per field: `<fields.email label="Email" />`. */
+export type FieldComponents<Payload, Shapes extends FieldShapes<Payload>> = {
+  readonly [K in keyof Payload]-?: (ui: UiOf<Shapes[K]>) => ReactNode;
+};
