@@ -42,31 +42,7 @@ function UserForm() {
 }
 ```
 
-### Your own components
-
-Extend an adapter and write its `render`. The refs, the events and how the element is read are already done:
-
-```tsx
-interface LabelUi { label: string }
-
-class LabeledInput<Type extends InputType> extends ReactInputAdapter<Type, LabelUi> {
-  override render({ props, control, ui }: InputRenderContext<Type, LabelUi>) {
-    return <label>{ui.label}<input {...props} /></label>;
-  }
-}
-
-// In the config: Adapter: new LabeledInput({ type: "email" })
-// In the form:   <fields.email label="Email" />
-```
-
-| `render` receives | |
-|---|---|
-| `props` | goes on the element, `ref` included |
-| `register(part)` | only in a fieldset, instead of `props`: the props of one element, by its option or its item's key |
-| `control` | the state of the field. In a list, its `items` |
-| `ui` | the props that the app writes in `<fields.email … />` |
-
-An adapter is shared by every form that uses it, so it never keeps a value or an element.
+To use the components of your design system, see [Your own components](#your-own-components).
 
 `useTypedForm(form)` returns:
 
@@ -77,6 +53,174 @@ An adapter is shared by every form that uses it, so it never keeps a value or an
 | `register(field, part?)` | for an element without a component: its props. `part` is the option of a radio, or the key of an item |
 | `update(change)` | changes the form: `update((form) => form.reset())` |
 | `handleSubmit(onValid, onInvalid?)` | the `onSubmit` of the form. With errors, it touches every field and focuses the first invalid one |
+
+## Your own components
+
+An adapter connects a component with the form. You extend one and write its `render`: the refs, the events and how the element is read are already done. Every example here works in Storybook, in **Guides/Custom adapters**.
+
+### Which one to extend
+
+| Your component has | Extend | `type` | `controlValue` |
+|---|---|---|---|
+| one `<input>` | `ReactInputAdapter` | `"text"`, `"email"`, `"number"`, `"date"`, `"checkbox"`, `"file"`… | the one of its type |
+| one `<textarea>` | `ReactTextareaAdapter` | none | `string` |
+| one `<select>` | `ReactSelectAdapter` | `"select-one"` or `"select-multiple"` | `string` or a list of them |
+| several radios | `ReactFieldsetAdapter` | `"radio"` | `string`: the chosen option |
+| several checkboxes | `ReactFieldsetAdapter` | `"checkbox"` | a list, with one item per option |
+| a list that grows | `ReactFieldsetAdapter` | the type of each item | a list |
+
+### What `render` receives
+
+| | |
+|---|---|
+| `props` | goes on the element, `ref` included: value, events, `name`, `type`, the attributes of the rules and `aria-invalid` |
+| `register(part)` | only in a fieldset, instead of `props`: the same for one element, by its option or its item's key |
+| `control` | the state of the field: `controlValue`, `isTouched`, `validationState`… In a list, also its `items` |
+| `ui` | the props that you write in `<fields.email … />` |
+
+### An input, step by step
+
+Say that your design system has a `TextField` that names its props in its own way: `inputRef`, `isDisabled` and `errorText`.
+
+**1. Decide its `ui`**: what each form says when it shows the field.
+
+```tsx
+interface TextFieldUi { label: string; disabled?: boolean }
+```
+
+**2. Extend the adapter and translate the props.** With a generic `Type`, the same adapter works for every type of input.
+
+```tsx
+class TextFieldAdapter<Type extends InputType> extends ReactInputAdapter<Type, TextFieldUi> {
+  override render({ props: { ref, ...props }, control, ui }: InputRenderContext<Type, TextFieldUi>) {
+    return <TextField {...props} inputRef={ref} label={ui.label} isDisabled={ui.disabled} errorText={errorOf(control)} />;
+  }
+}
+```
+
+**3. Use it in the config.** The type decides the rules and the value.
+
+```tsx
+email: { Adapter: new TextFieldAdapter({ type: "email" }), toPayload: ({ controlValue }) => controlValue },
+age: { Adapter: new TextFieldAdapter({ type: "number" }), toPayload: ({ controlValue }) => controlValue }, // a number
+```
+
+**4. Show it.** TypeScript asks for the props of `ui`.
+
+```tsx
+<fields.email label="Email" />
+```
+
+If a component only has one type, decide it in the constructor. Then the config is `new EmailField()`:
+
+```tsx
+class EmailField extends TextFieldAdapter<"email"> {
+  constructor() { super({ type: "email" }); }
+}
+```
+
+### Showing the errors
+
+`validationState` has the result of each rule. This gives the first message, once the person has left the field:
+
+```tsx
+function errorOf(control: { isTouched: boolean; validationState: ValidationsState<string> }) {
+  const { errorsState, customErrors } = control.validationState;
+  const errors = [...Object.values(errorsState), ...Object.values(customErrors)];
+  return control.isTouched ? errors.find((error) => error?.result === ValidationResultEnum.Invalid)?.message : undefined;
+}
+```
+
+### Radios and checkboxes
+
+Call `register` with the value of each option:
+
+```tsx
+interface CardsUi { legend: ReactNode; options: readonly FieldsetOption[] }
+
+class CardsAdapter<Type extends "radio" | "checkbox"> extends ReactFieldsetAdapter<Type, CardsUi> {
+  override render({ register, ui }: FieldsetRenderContext<Type, CardsUi>) {
+    return (
+      <fieldset>
+        <legend>{ui.legend}</legend>
+        {ui.options.map(({ value, label = value }) => (
+          <label key={value}><input {...register(value)} /> {label}</label>
+        ))}
+      </fieldset>
+    );
+  }
+}
+```
+
+The same adapter gives one value or a list:
+
+```tsx
+plan: { Adapter: new CardsAdapter({ type: "radio" }), toPayload: ({ controlValue }) => controlValue },
+extras: {
+  Adapter: new CardsAdapter({ type: "checkbox" }),
+  toPayload: ({ items }) => items.filter((item) => item.checked).map((item) => String(item.key)),
+  arrayRules: { maxLength: { parameter: 2 } },
+},
+```
+
+### A list that grows
+
+**1. Render `control.items`**, and call `register` with the key of each one. An item has its own control, with its own errors.
+
+```tsx
+interface GuestsUi { onAdd: () => void; onRemove: (key: ItemKey) => void }
+
+class GuestList extends ReactFieldsetAdapter<"email", GuestsUi> {
+  constructor() { super({ type: "email" }); }
+
+  override render({ register, control, ui }: FieldsetRenderContext<"email", GuestsUi>) {
+    return (
+      <fieldset>
+        {control.items.map(({ key, control: guest }) => (
+          <div key={key}>
+            <input {...register(key)} /> {errorOf(guest)}
+            <button type="button" onClick={() => ui.onRemove(key)}>Remove</button>
+          </div>
+        ))}
+        <button type="button" onClick={ui.onAdd}>Add</button>
+      </fieldset>
+    );
+  }
+}
+```
+
+**2. Write the rules.** `rules` are for each item, and `arrayRules` for the list. `arrayRules` only count the items that have a value: an empty input doesn't count.
+
+```tsx
+guests: {
+  Adapter: new GuestList(),
+  toPayload: ({ items }) => items.map((item) => item.controlValue),
+  rules: { type: { message: "That is not an email" } },
+  arrayRules: { maxLength: { parameter: 3, message: "Three at most" } },
+},
+```
+
+**3. Add and remove items with `update`.** The key identifies the item for as long as it exists, so don't use its position.
+
+```tsx
+<fields.guests
+  onAdd={() => update((form) => form.addItem("guests", crypto.randomUUID()))}
+  onRemove={(key) => update((form) => form.removeItem("guests", key))}
+/>
+```
+
+To start with some items, use `patchControlValue`. `addItem` would count as a change:
+
+```tsx
+defineForm<Party>()({ /* … */ }).patchControlValue({ guests: [{ key: "first", controlValue: "" }] });
+```
+
+### Rules to follow
+
+- **Put `props` on the real element**, `ref` included. Without the `ref`, the form can't read the element or focus it.
+- **Create the adapter once, in the config.** Every form that uses it shares it, so it never keeps a value or an element.
+- **If you need your own `onBlur` or `onChange`**, call the one in `props` too.
+- **The component needs a native element inside.** One that only calls `onValueChange(value)`, without an `<input>`, `<textarea>` or `<select>` that you can reach, isn't supported yet.
 
 ## Good to know
 
