@@ -1,6 +1,7 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import {
   type ControlAttributes,
+  type ControlValueFor,
   type ElementKind,
   type FieldsetType,
   FieldsetComponentAdapter,
@@ -20,7 +21,7 @@ import {
   TextareaComponentAdapter,
   type TextareaSnapshot,
 } from "@developing-out-of-curiosity-ts/typed-form";
-import type { DomElement, DomElements, ElementProps } from "./types.js";
+import type { DomElement, DomElements, ElementProps, TargetProps } from "./types.js";
 
 // ---- What `render` receives
 
@@ -31,6 +32,10 @@ interface RenderContext<Kind extends ElementKind, Props, Ui> {
   /** The state of the field: its value, its errors, whether it's touched… */
   readonly control: FormControl<Kind>;
   readonly ui: Ui;
+  /** For a component without a native element, instead of `props`: `<DatePicker onValueChange={setValue} />`. */
+  readonly setValue: (value: ControlValueFor<Kind>) => void;
+  /** Goes with `setValue`, on the element that takes the focus: `<button {...target}>`. */
+  readonly target: TargetProps;
 }
 
 export type InputRenderContext<Type extends InputType, Ui = NativeProps<"input">> = RenderContext<

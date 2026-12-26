@@ -1,8 +1,16 @@
 {
   "name": "@developing-out-of-curiosity-ts/typed-form-react",
   "version": "0.0.1",
-  "private": true,
   "description": "React hooks for typed forms, built on typed-form",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nicolasmayorquinduran/typed-form-react.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -21,7 +29,8 @@
     "build:storybook": "storybook build",
     "test": "vitest",
     "test:run": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run typecheck && npm run test:run && npm run build"
   },
   "dependencies": {
     "@developing-out-of-curiosity-ts/typed-form": "^0.0.1"
@@ -30,6 +39,7 @@
     "react": ">=18"
   },
   "devDependencies": {
+    "@storybook/addon-docs": "^9.1.22",
     "@storybook/react-vite": "^9.1.0",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^14.6.0",

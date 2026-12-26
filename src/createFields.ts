@@ -21,7 +21,7 @@ function createField(store: FormStore<object>, name: string): FieldComponent {
     const control = useSyncExternalStore(store.subscribe, getControl, getControl);
     // The component with the hook doesn't always render with this one.
     useLayoutEffect(() => store.syncField(name));
-    const props = adapter.tag === "fieldset" ? { register } : { props: register() };
+    const props = adapter.tag === "fieldset" ? { register } : { props: register(), ...store.customOf(name) };
     // Each adapter's context is only known outside, in `FieldComponents`.
     return adapter.render({ ...props, control, ui } as never) as ReactNode;
   }

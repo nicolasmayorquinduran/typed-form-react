@@ -2,7 +2,11 @@
 
 Typed forms for React, built on [typed-form](https://github.com/nicolasmayorquinduran/typed-form). The core holds the form's state, its rules and its payload; this package connects it with the elements of the page.
 
-It isn't published yet. `typed-form` is, and it's installed from npm.
+```bash
+npm install @developing-out-of-curiosity-ts/typed-form-react
+```
+
+It needs React 18 or later. `typed-form` comes with it, and everything it exports is exported here too.
 
 ## Use
 
@@ -56,7 +60,7 @@ To use the components of your design system, see [Your own components](#your-own
 
 ## Your own components
 
-An adapter connects a component with the form. You extend one and write its `render`: the refs, the events and how the element is read are already done. Every example here works in Storybook, in **Guides/Custom adapters**.
+An adapter connects a component with the form. You extend one and write its `render`: the refs, the events and how the element is read are already done. The same guide, with working examples and its limitations, is in Storybook: **Guides/Custom adapters**.
 
 ### Which one to extend
 
@@ -77,6 +81,7 @@ An adapter connects a component with the form. You extend one and write its `ren
 | `register(part)` | only in a fieldset, instead of `props`: the same for one element, by its option or its item's key |
 | `control` | the state of the field: `controlValue`, `isTouched`, `validationState`… In a list, also its `items` |
 | `ui` | the props that you write in `<fields.email … />` |
+| `setValue(value)`, `target` | instead of `props`, for [a component without a native element](#a-component-without-a-native-element). Not in a fieldset |
 
 ### An input, step by step
 
@@ -215,12 +220,44 @@ To start with some items, use `patchControlValue`. `addItem` would count as a ch
 defineForm<Party>()({ /* … */ }).patchControlValue({ guests: [{ key: "first", controlValue: "" }] });
 ```
 
+### A component without a native element
+
+Many selects, switches and date pickers have no `<input>` inside: they only call `onValueChange(value)`. Use `setValue` and `target` instead of `props`:
+
+```tsx
+interface DropdownUi { label: string; options: readonly string[]; disabled?: boolean }
+
+class DropdownAdapter extends ReactSelectAdapter<"select-one", DropdownUi> {
+  constructor() { super({ type: "select-one" }); }
+
+  override render({ control, setValue, target, ui }: SelectRenderContext<"select-one", DropdownUi>) {
+    return (
+      <Dropdown value={control.controlValue} onValueChange={setValue} options={ui.options}>
+        <button type="button" aria-label={ui.label} disabled={ui.disabled} {...target}>{control.controlValue || "Choose one"}</button>
+      </Dropdown>
+    );
+  }
+}
+```
+
+- **`target` goes on the element that takes the focus.** The form focuses it when the field is the first invalid one, and reads its `disabled`. A ref that is an object with `focus` works too. Without `target`, a select stays `Invalid`.
+- **Choose the adapter by the value**, not by how the component looks:
+
+| The value is | Extend | `type` |
+|---|---|---|
+| a text, or a date such as `"2026-05-04"` | `ReactInputAdapter` | `"text"`, `"date"`… |
+| a number | `ReactInputAdapter` | `"number"` |
+| `true` or `false` | `ReactInputAdapter` | `"checkbox"` |
+| one option, also in a group that looks like radios | `ReactSelectAdapter` | `"select-one"` |
+| several options | `ReactSelectAdapter` | `"select-multiple"` |
+
+- **Any value counts as an option**: the component decides which ones can be chosen.
+
 ### Rules to follow
 
-- **Put `props` on the real element**, `ref` included. Without the `ref`, the form can't read the element or focus it.
+- **Put `props` on the real element** (or `target`, if there is none), `ref` included. Without the `ref`, the form can't read the element or focus it.
 - **Create the adapter once, in the config.** Every form that uses it shares it, so it never keeps a value or an element.
 - **If you need your own `onBlur` or `onChange`**, call the one in `props` too.
-- **The component needs a native element inside.** One that only calls `onValueChange(value)`, without an `<input>`, `<textarea>` or `<select>` that you can reach, isn't supported yet.
 
 ## Good to know
 
@@ -253,6 +290,11 @@ src/
   createFields.ts   # The component of each field
   FormStore.ts      # The current form and its elements. No hooks: headless components can share it
   useTypedForm.ts   # The hook
+  CustomTarget.ts   # What stands for a component without a native element
   types.ts          # What register and fields take and return
 stories/
 ```
+
+## License
+
+MIT

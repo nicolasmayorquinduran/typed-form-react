@@ -7,7 +7,8 @@ import {
   type ItemKind,
   ValidationResultEnum,
 } from "@developing-out-of-curiosity-ts/typed-form";
-import type { DomElement } from "./types.js";
+import { CustomTarget } from "./CustomTarget.js";
+import type { DomElement, Focusable, TargetProps } from "./types.js";
 
 /** A form as the store uses it inside. Each field's types are only known outside, in `useTypedForm`. */
 interface AnyForm {
@@ -31,7 +32,9 @@ interface Registration {
   /** The item's key in a list, or the option's value in a radio group. */
   readonly part: ItemKey | undefined;
   readonly handlers: Handlers;
-  element: DomElement | undefined;
+  /** The same, for a component without a native element. */
+  readonly custom: CustomHandlers;
+  element: DomElement | CustomTarget | undefined;
 }
 
 interface Handlers {
@@ -39,6 +42,11 @@ interface Handlers {
   readonly onChange: (event: { readonly currentTarget: DomElement }) => void;
   readonly onFocus: () => void;
   readonly onBlur: () => void;
+}
+
+interface CustomHandlers {
+  readonly ref: TargetProps["ref"];
+  readonly setValue: (value: unknown) => void;
 }
 
 /**
@@ -85,13 +93,20 @@ export class FormStore<Form extends object> {
     const { handlers } = this.registrationOf(field, part);
     const control = this.controlOf(field);
     const own = controlIn(this.anyForm, field, part);
-    const isInvalid = own?.isTouched === true && own.validationState.result === ValidationResultEnum.Invalid;
     return {
       ...(own?.attributes ?? { name: control.name, ...typeOf(control.kind) }),
       ...valueProps(control.kind, own, part),
       ...handlers,
-      "aria-invalid": isInvalid || undefined,
+      "aria-invalid": isInvalid(own),
     };
+  }
+
+  /** What a component without a native element uses instead of `propsOf`. */
+  customOf(field: string): { readonly setValue: CustomHandlers["setValue"]; readonly target: TargetProps } {
+    const { custom, handlers } = this.registrationOf(field, undefined);
+    const { onFocus, onBlur } = handlers;
+    const own = controlIn(this.anyForm, field, undefined);
+    return { setValue: custom.setValue, target: { ref: custom.ref, onFocus, onBlur, "aria-invalid": isInvalid(own) } };
   }
 
   /**
@@ -115,6 +130,7 @@ export class FormStore<Form extends object> {
         const control = controlIn(current, field, part);
         // Without a control, the item was removed and its element is about to be unmounted.
         if (element === undefined || control === undefined) return current;
+        if (element instanceof CustomTarget) return readElement(current, registration, element);
         clearLeftovers(element, control);
         if (!canShow(element, control) && element.disabled === control.isDisabled) return current;
         return readElement(current, registration, element);
@@ -168,12 +184,27 @@ export class FormStore<Form extends object> {
           if (element !== null) {
             this.detachedRadios.delete(registration);
             this.change((form) => readElement(form, registration, element));
-          } else if (previous?.type === "radio") this.detachRadio(registration, previous);
+          } else if (previous instanceof HTMLInputElement && previous.type === "radio") this.detachRadio(registration, previous);
           else this.change((form) => form.removeElement(field, ...key));
         },
         onChange: ({ currentTarget }) => this.change((form) => form.updateField(field, currentTarget, ...key)),
         onFocus: () => this.change((form) => form.markFocused(field, ...key)),
         onBlur: () => this.change((form) => form.markBlurred(field, ...key)),
+      },
+      custom: {
+        ref: (target: Focusable | null) => {
+          const element = target === null ? undefined : new CustomTarget(target);
+          registration.element = element;
+          this.change((form) => (element ? readElement(form, registration, element) : form.removeElement(field, ...key)));
+        },
+        setValue: (value) =>
+          this.change((form) => {
+            const { element } = registration;
+            const own = controlIn(form, field, part);
+            if (!(element instanceof CustomTarget) || own === undefined) return form.setControlValue({ [field]: value });
+            // Read as if a native element had the new value, so the subscriptions see a single change.
+            return form.updateField(field, element.toElement(own.setControlValue(value as never)), ...key);
+          }),
       },
     };
     this.registrations.set(id, registration);
@@ -191,10 +222,17 @@ function controlIn(form: AnyForm, field: string, part: ItemKey | undefined): For
   return control.items.find((item) => item.key === part)?.control as FormControl<ElementKind> | undefined;
 }
 
+function isInvalid(control: FormControl<ElementKind> | undefined): true | undefined {
+  return (control?.isTouched === true && control.validationState.result === ValidationResultEnum.Invalid) || undefined;
+}
+
 /** The form after reading an element. A value that the element can't show yet is kept. */
-function readElement(form: AnyForm, { field, part }: Registration, element: DomElement): AnyForm {
+function readElement(form: AnyForm, { field, part }: Registration, element: DomElement | CustomTarget): AnyForm {
   const control = form.controls[field] as AnyControl;
   const own = controlIn(form, field, part);
+  if (element instanceof CustomTarget) {
+    return own === undefined ? form : form.updateField(field, element.toElement(own), ...keyArg(control, part));
+  }
   const next = form.updateField(field, element, ...keyArg(control, part));
   return own === undefined || canShow(element, own) ? next : next.setControlValue({ [field]: control.controlValue });
 }
