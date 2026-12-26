@@ -16,7 +16,7 @@
   margin-bottom: 12px;
 }
 
-.story label input:not([type="checkbox"]),
+.story label input:not([type="checkbox"], [type="radio"]),
 .story label select {
   display: block;
   margin-top: 4px;
@@ -32,4 +32,28 @@
   padding: 16px;
   border-radius: 8px;
   font-size: 12px;
+}
+
+/* The "design system" of the custom adapters. */
+.ds-field {
+  margin-bottom: 12px;
+}
+
+.ds-field p,
+.ds-cards p {
+  min-height: 1.2em;
+  margin: 4px 0 0;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.story .ds-cards label {
+  padding: 8px 12px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+}
+
+.story .ds-cards label:has(:checked) {
+  border-color: #1d4ed8;
+  background: #eff6ff;
 }
