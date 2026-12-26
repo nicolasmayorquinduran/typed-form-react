@@ -57,3 +57,12 @@
   border-color: #1d4ed8;
   background: #eff6ff;
 }
+
+.ds-menu {
+  margin: 4px 0;
+  padding: 4px;
+  width: max-content;
+  list-style: none;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+}

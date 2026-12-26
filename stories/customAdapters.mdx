@@ -1,0 +1,158 @@
+import { Canvas, Markdown, Meta, Source } from "@storybook/addon-docs/blocks";
+import * as Stories from "./customAdapters.stories";
+import { codeOf } from "./codeOf";
+
+<Meta of={Stories} />
+
+# Custom adapters
+
+An **adapter** connects a component of your design system with a form. You extend one of the library's and write its `render`. The refs, the events and how the element is read are already done.
+
+1. [Choose the adapter](#1-choose-the-adapter)
+2. [An input, step by step](#2-an-input-step-by-step)
+3. [Show the errors](#3-show-the-errors)
+4. [A select](#4-a-select)
+5. [Radios and checkboxes](#5-radios-and-checkboxes)
+6. [A list that grows](#6-a-list-that-grows)
+7. [A component without a native element](#7-a-component-without-a-native-element)
+8. [Rules to follow](#8-rules-to-follow)
+9. [Limitations](#9-limitations)
+
+The panel next to each example is the state of its form. Press **Send** to see the errors.
+
+## 1. Choose the adapter
+
+<Markdown>{`
+| Your component has | Extend | \`type\` | \`controlValue\` |
+|---|---|---|---|
+| one \`<input>\` | \`ReactInputAdapter\` | \`"text"\`, \`"email"\`, \`"number"\`, \`"date"\`, \`"checkbox"\`, \`"file"\`… | the one of its type |
+| one \`<textarea>\` | \`ReactTextareaAdapter\` | none | \`string\` |
+| one \`<select>\` | \`ReactSelectAdapter\` | \`"select-one"\` or \`"select-multiple"\` | \`string\`, or a list of them |
+| several radios | \`ReactFieldsetAdapter\` | \`"radio"\` | \`string\`: the chosen option |
+| several checkboxes | \`ReactFieldsetAdapter\` | \`"checkbox"\` | a list, with one item per option |
+| a list that grows | \`ReactFieldsetAdapter\` | the type of each item | a list |
+| no native element | [see section 7](#7-a-component-without-a-native-element) | | |
+`}</Markdown>
+
+Its `render` receives:
+
+<Markdown>{`
+| | |
+|---|---|
+| \`props\` | goes on the element, \`ref\` included: value, events, \`name\`, \`type\`, the attributes of the rules and \`aria-invalid\` |
+| \`register(part)\` | only in a fieldset, instead of \`props\`: the same for one element, by its option or its item's key |
+| \`control\` | the state of the field: \`controlValue\`, \`isTouched\`, \`validationState\`… In a list, also its \`items\` |
+| \`ui\` | the props that you write in \`<fields.email … />\` |
+| \`setValue\`, \`target\` | instead of \`props\`, for a component without a native element |
+`}</Markdown>
+
+## 2. An input, step by step
+
+This is the component of the design system. It knows nothing about forms, and names its props in its own way: `inputRef`, `isDisabled` and `errorText`.
+
+<Source language="tsx" code={codeOf("TextField")} />
+
+**Step 1. Decide its `ui`:** what each form says when it shows the field.
+
+<Source language="tsx" code={codeOf("TextFieldUi")} />
+
+**Step 2. Extend the adapter and translate the props.** The generic `Type` lets the same adapter work for every type of input.
+
+<Source language="tsx" code={codeOf("TextFieldAdapter")} />
+
+**Step 3. Use it in the config.** The `type` decides which rules the field accepts and the type of its value: `age` is a number.
+
+<Source language="tsx" code={codeOf("loginForm")} />
+
+**Step 4. Show it.** TypeScript asks for the props of `ui`.
+
+<Source language="tsx" code={codeOf("DesignSystemInputForm")} />
+
+<Canvas of={Stories.DesignSystemInput} sourceState="none" />
+
+## 3. Show the errors
+
+`validationState` has the result of each rule. This function gives the first message, once the person has left the field. Every example of this page uses it.
+
+<Source language="tsx" code={codeOf("errorOf")} />
+
+## 4. A select
+
+When an adapter only has one type, decide it in the constructor. Then the config is just `new SelectField()`. The options come in `ui`, because they often arrive from a server.
+
+<Source language="tsx" code={codeOf("SelectFieldUi", "SelectField")} />
+
+<Canvas of={Stories.Select} sourceState="none" />
+
+## 5. Radios and checkboxes
+
+**Step 1. Extend `ReactFieldsetAdapter`** and call `register` with the value of each option.
+
+<Source language="tsx" code={codeOf("CardsUi", "CardsAdapter")} />
+
+**Step 2. Choose the type in the config.** With `"radio"` the field has one value. With `"checkbox"` it's a list, whose rules go in `arrayRules`.
+
+<Source language="tsx" code={codeOf("orderForm")} />
+
+<Canvas of={Stories.OptionCards} sourceState="none" />
+
+## 6. A list that grows
+
+**Step 1. Render `control.items`**, and call `register` with the key of each one. Every item has its own control, with its own errors.
+
+<Source language="tsx" code={codeOf("GuestsUi", "GuestList")} />
+
+**Step 2. Write the rules.** `rules` are for each item, and `arrayRules` for the list. To start with some items use `patchControlValue`, because `addItem` counts as a change.
+
+<Source language="tsx" code={codeOf("partyForm")} />
+
+**Step 3. Add and remove items with `update`.** The key identifies an item for as long as it exists, so don't use its position.
+
+<Source language="tsx" code={codeOf("DynamicListForm")} />
+
+<Canvas of={Stories.DynamicList} sourceState="none" />
+
+## 7. A component without a native element
+
+Many selects, switches and date pickers have no `<input>` inside: they only call `onValueChange(value)`.
+
+**Step 1. Choose the adapter by the value**, not by how the component looks.
+
+<Markdown>{`
+| The value is | Extend | \`type\` |
+|---|---|---|
+| a text, or a date such as \`"2026-05-04"\` | \`ReactInputAdapter\` | \`"text"\`, \`"date"\`… |
+| a number | \`ReactInputAdapter\` | \`"number"\` |
+| \`true\` or \`false\` | \`ReactInputAdapter\` | \`"checkbox"\` |
+| one option, also in a group that looks like radios | \`ReactSelectAdapter\` | \`"select-one"\` |
+| several options | \`ReactSelectAdapter\` | \`"select-multiple"\` |
+`}</Markdown>
+
+**Step 2. Use `setValue` and `target` instead of `props`.** `target` goes on the element that takes the focus. With it, the form focuses the field when it's the first invalid one, knows when it's touched, and reads its `disabled`.
+
+<Source language="tsx" code={codeOf("DropdownAdapter")} />
+
+`setValue` has the type of the field. Here it takes a number:
+
+<Source language="tsx" code={codeOf("RatingAdapter")} />
+
+<Canvas of={Stories.WithoutNativeElement} sourceState="none" />
+
+## 8. Rules to follow
+
+- **Put `props` on the real element**, `ref` included. Without the `ref`, the form can't read the element or focus it. If there is no native element, put `target` on the one that takes the focus.
+- **Create the adapter once, in the config.** Every form that uses it shares it, so it never keeps a value or an element.
+- **If you need your own `onBlur` or `onChange`**, call the one in `props` too.
+- **Pass `disabled` in `ui`** and put it on the element. The form reads it from there.
+
+## 9. Limitations
+
+- **The `type` of an adapter can't change.** It decides the rules and the value of the field, so an input can't go from `password` to `text` to show the password.
+- **A radio can't be alone.** It's always part of a group, in a `ReactFieldsetAdapter`.
+- **The items of a list need a native element.** `setValue` and `target` aren't available in a fieldset, so a list of date pickers without an `<input>` isn't possible yet.
+- **The default `render` of a fieldset only draws inputs.** A list of selects or textareas needs its own `render`.
+- **`arrayRules` only count the items that have a value.** An empty input doesn't count for `maxLength`.
+- **With `setValue`, any value counts as an option.** The form doesn't check that it's one of yours: the component decides which ones can be chosen.
+- **Without `target`, a select stays `Invalid`**, because the form never reads its options.
+- **A menu that takes the focus touches the field when it opens**, so its error can appear before the person chooses. Leave `target.onBlur` out of the button, and call it when the menu closes.
+- **A file input never shows files set by code.** It's a rule of the browser. The form does keep them.

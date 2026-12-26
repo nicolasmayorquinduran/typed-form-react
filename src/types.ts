@@ -18,6 +18,22 @@ export interface DomElements {
 
 export type DomElement = DomElements[keyof DomElements];
 
+/** What the form uses of a component without a native element. A `<button>` has it, and also a ref with `focus`. */
+export interface Focusable {
+  focus(options?: FocusOptions): void;
+  blur?(): void;
+  readonly disabled?: boolean;
+}
+
+/** Goes on the element that takes the focus, in a component without a native element. */
+export interface TargetProps {
+  readonly ref: (target: Focusable | null) => void;
+  readonly onFocus: () => void;
+  readonly onBlur: () => void;
+  /** `true` once the field is touched and invalid. */
+  readonly "aria-invalid": true | undefined;
+}
+
 /** What `register` takes besides the field: the item's key in a list, or the option's value in a radio group. */
 export type RegisterArg<Shape extends FieldShape> = Shape["array"] extends true
   ? [key: ItemKey]
