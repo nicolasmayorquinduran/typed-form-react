@@ -1,12 +1,14 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import {
-  PayloadError,
   type FieldShapes,
   type FocusInvalidResult,
+  FormStore,
+  type PayloadError,
+  submitForm,
   type TypedForm,
 } from "@developing-out-of-curiosity-ts/typed-form";
 import { createFields } from "./createFields.js";
-import { FormStore } from "./FormStore.js";
+import { propsOf } from "./props.js";
 import type { FieldComponents, FieldProps, RegisterArg } from "./types.js";
 
 export interface UseTypedForm<Payload, Shapes extends FieldShapes<Payload>> {
@@ -49,14 +51,10 @@ export function useTypedForm<Payload, Shapes extends FieldShapes<Payload>>(
     form,
     fields: fields as unknown as FieldComponents<Payload, Shapes>,
     update: store.update,
-    register: (field, ...[part]) => store.propsOf(field, part) as unknown as FieldProps<Shapes[typeof field]["kind"]>,
+    register: (field, ...[part]) => propsOf(store as unknown as FormStore<object>, field, part) as unknown as FieldProps<Shapes[typeof field]["kind"]>,
     handleSubmit: (onValid, onInvalid) => (event) => {
       event?.preventDefault();
-      const payload = store.getForm().getPayload();
-      if (!(payload instanceof PayloadError)) return onValid(payload);
-      store.update((current) => current.markAllTouched());
-      const focus = store.getForm().focusFirstInvalid();
-      onInvalid?.(payload, focus);
+      submitForm(store, onValid, onInvalid);
     },
   };
 }

@@ -6,24 +6,11 @@ import type {
   FieldShape,
   FieldShapes,
   FilesKind,
+  Focusable,
   ItemKey,
   TagFor,
 } from "@developing-out-of-curiosity-ts/typed-form";
-
-export interface DomElements {
-  readonly input: HTMLInputElement;
-  readonly textarea: HTMLTextAreaElement;
-  readonly select: HTMLSelectElement;
-}
-
-export type DomElement = DomElements[keyof DomElements];
-
-/** What the form uses of a component without a native element. A `<button>` has it, and also a ref with `focus`. */
-export interface Focusable {
-  focus(options?: FocusOptions): void;
-  blur?(): void;
-  readonly disabled?: boolean;
-}
+import type { DomElement, DomElements } from "@developing-out-of-curiosity-ts/typed-form/dom";
 
 /** Goes on the element that takes the focus, in a component without a native element. */
 export interface TargetProps {
@@ -70,7 +57,11 @@ export type ElementProps<Element extends DomElement> = ControlAttributes &
 export type FieldProps<Kind extends ElementKind> = ElementProps<DomElements[TagFor<Kind>]> & ValueProps<Kind>;
 
 /** The props that the app gives to the component of a field, from what its adapter's `render` takes. */
-type UiOf<Shape extends FieldShape> = Shape["context"] extends { readonly ui: infer Ui } ? Ui : object;
+type UiOf<Shape extends FieldShape> = Shape["adapter"] extends { render(context: infer Context): ReactNode }
+  ? Context extends { readonly ui: infer Ui }
+    ? Ui
+    : object
+  : never;
 
 /** One component per field: `<fields.email label="Email" />`. */
 export type FieldComponents<Payload, Shapes extends FieldShapes<Payload>> = {
