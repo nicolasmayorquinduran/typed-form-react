@@ -4,24 +4,23 @@ import {
   type ControlValueFor,
   type ElementKind,
   type FieldsetType,
-  FieldsetComponentAdapter,
   type FormArrayControl,
   type FormControl,
-  InputComponentAdapter,
-  type InputSnapshot,
   type InputType,
   type ItemKey,
   type ItemKind,
   type KindForType,
-  SelectComponentAdapter,
-  type SelectSnapshot,
   type SelectType,
-  type SnapshotForType,
-  type TagFor,
-  TextareaComponentAdapter,
-  type TextareaSnapshot,
 } from "@developing-out-of-curiosity-ts/typed-form";
-import type { DomElement, DomElements, ElementProps, TargetProps } from "./types.js";
+import {
+  type DomElement,
+  type DomElements,
+  DomFieldsetAdapter,
+  DomInputAdapter,
+  DomSelectAdapter,
+  DomTextareaAdapter,
+} from "@developing-out-of-curiosity-ts/typed-form/dom";
+import type { ElementProps, TargetProps } from "./types.js";
 
 // ---- What `render` receives
 
@@ -67,8 +66,6 @@ export interface FieldsetRenderContext<Type extends FieldsetType, Ui = FieldsetU
 /** The same for every `type`, so one adapter can serve them all. */
 export type InputElementProps = ElementProps<HTMLInputElement> & { readonly value?: string; readonly checked?: boolean };
 
-type ElementForType<Type extends FieldsetType> = DomElements[TagFor<KindForType<Type>>];
-
 type PropsForType<Type extends FieldsetType> = Type extends SelectType
   ? SelectRenderContext<Type>["props"]
   : Type extends "textarea"
@@ -100,88 +97,23 @@ export interface FieldsetUi {
   readonly disabled?: boolean;
 }
 
-// ---- How the elements of the page are read
-
-const readInput = (element: HTMLInputElement): InputSnapshot => ({
-  disabled: element.disabled,
-  type: element.type,
-  value: element.value,
-  badInput: element.validity.badInput,
-  checked: element.checked,
-  files: [...(element.files ?? [])],
-});
-
-const readTextarea = ({ disabled, value }: HTMLTextAreaElement): TextareaSnapshot => ({ disabled, value });
-
-const readSelect = (element: HTMLSelectElement): SelectSnapshot => ({
-  disabled: element.disabled,
-  multiple: element.multiple,
-  options: [...element.options].map(({ value, selected, disabled }) => ({ value, selected, disabled })),
-});
-
-const readElement = (element: DomElement): InputSnapshot | TextareaSnapshot | SelectSnapshot => {
-  if (element instanceof HTMLSelectElement) return readSelect(element);
-  return element instanceof HTMLTextAreaElement ? readTextarea(element) : readInput(element);
-};
-
 // ---- The adapters. An app uses them as they are, or extends one and only writes `render`.
 
 /** `<fields.email placeholder="you@work.com" />` */
-export class ReactInputAdapter<Type extends InputType, Ui extends object = NativeProps<"input">> extends InputComponentAdapter<
-  Type,
-  HTMLInputElement,
-  InputRenderContext<Type, Ui>,
-  ReactNode
-> {
-  read(element: HTMLInputElement): InputSnapshot {
-    return readInput(element);
-  }
-  focus(element: HTMLInputElement, options?: FocusOptions): void {
-    element.focus(options);
-  }
-  blur(element: HTMLInputElement): void {
-    element.blur();
-  }
+export class ReactInputAdapter<Type extends InputType, Ui extends object = NativeProps<"input">> extends DomInputAdapter<Type> {
   render({ props, ui }: InputRenderContext<Type, Ui>): ReactNode {
     return <input {...ui} {...props} />;
   }
 }
 
-export class ReactTextareaAdapter<Ui extends object = NativeProps<"textarea">> extends TextareaComponentAdapter<
-  HTMLTextAreaElement,
-  TextareaRenderContext<Ui>,
-  ReactNode
-> {
-  read(element: HTMLTextAreaElement): TextareaSnapshot {
-    return readTextarea(element);
-  }
-  focus(element: HTMLTextAreaElement, options?: FocusOptions): void {
-    element.focus(options);
-  }
-  blur(element: HTMLTextAreaElement): void {
-    element.blur();
-  }
+export class ReactTextareaAdapter<Ui extends object = NativeProps<"textarea">> extends DomTextareaAdapter {
   render({ props, ui }: TextareaRenderContext<Ui>): ReactNode {
     return <textarea {...ui} {...props} />;
   }
 }
 
 /** Its options are its children: `<fields.country><option>co</option></fields.country>` */
-export class ReactSelectAdapter<Type extends SelectType, Ui extends object = NativeProps<"select">> extends SelectComponentAdapter<
-  Type,
-  HTMLSelectElement,
-  SelectRenderContext<Type, Ui>,
-  ReactNode
-> {
-  read(element: HTMLSelectElement): SelectSnapshot {
-    return readSelect(element);
-  }
-  focus(element: HTMLSelectElement, options?: FocusOptions): void {
-    element.focus(options);
-  }
-  blur(element: HTMLSelectElement): void {
-    element.blur();
-  }
+export class ReactSelectAdapter<Type extends SelectType, Ui extends object = NativeProps<"select">> extends DomSelectAdapter<Type> {
   render({ props, ui }: SelectRenderContext<Type, Ui>): ReactNode {
     return <select {...ui} {...props} />;
   }
@@ -191,22 +123,7 @@ export class ReactSelectAdapter<Type extends SelectType, Ui extends object = Nat
  * Radios, checkboxes or a list of inputs: `<fields.plan legend="Plan" options={[{ value: "pro" }]} />`. A list of
  * selects or textareas needs its own `render`.
  */
-export class ReactFieldsetAdapter<Type extends FieldsetType, Ui extends object = FieldsetUi> extends FieldsetComponentAdapter<
-  Type,
-  ElementForType<Type>,
-  FieldsetRenderContext<Type, Ui>,
-  ReactNode
-> {
-  read(element: ElementForType<Type>): SnapshotForType<Type> {
-    // `ElementForType` already says which element each type has.
-    return readElement(element) as SnapshotForType<Type>;
-  }
-  focus(element: ElementForType<Type>, options?: FocusOptions): void {
-    element.focus(options);
-  }
-  blur(element: ElementForType<Type>): void {
-    element.blur();
-  }
+export class ReactFieldsetAdapter<Type extends FieldsetType, Ui extends object = FieldsetUi> extends DomFieldsetAdapter<Type> {
   render(context: FieldsetRenderContext<Type, Ui>): ReactNode {
     // `Type` and `Ui` are generic here. An adapter with other ones writes its own `render`.
     const { register, control, ui } = context as unknown as FieldsetRenderContext<"text", FieldsetUi>;

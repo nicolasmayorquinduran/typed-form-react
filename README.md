@@ -288,9 +288,8 @@ To try changes of `typed-form` before they are published, run `npm run build` in
 src/
   adapters.tsx      # The adapter of each element: how it's rendered, read and focused
   createFields.ts   # The component of each field
-  FormStore.ts      # The current form and its elements. No hooks: headless components can share it
+  props.ts          # The props of an element, from its connection in the core's FormStore
   useTypedForm.ts   # The hook
-  CustomTarget.ts   # What stands for a component without a native element
   types.ts          # What register and fields take and return
 stories/
 ```
