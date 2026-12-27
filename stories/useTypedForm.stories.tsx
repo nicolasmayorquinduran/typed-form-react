@@ -9,6 +9,8 @@ import {
   ValidationResultEnum,
 } from "../src/index.js";
 import { EmailInput, EmailList, LabeledInput } from "./adapters.js";
+import { typedFormCodeOf } from "./codeOf.js";
+import { ExampleCode } from "./ExampleCode.js";
 import { FormState } from "./FormState.js";
 import "./stories.css";
 
@@ -126,7 +128,14 @@ function SignUpForm() {
 }
 
 /** Rules, a custom rule that depends on another field, and the focus on the first error. */
-export const SignUp: Story = { render: () => <SignUpForm /> };
+export const SignUp: Story = {
+  render: () => (
+    <>
+      <SignUpForm />
+      <ExampleCode code={typedFormCodeOf("Account", "accountForm", "SignUpForm")} />
+    </>
+  ),
+};
 
 // ---- Lists
 
@@ -190,7 +199,14 @@ function ListsForm() {
 }
 
 /** A list whose items the app adds and removes, and a list of checkboxes that fills itself. */
-export const Lists: Story = { render: () => <ListsForm /> };
+export const Lists: Story = {
+  render: () => (
+    <>
+      <ListsForm />
+      <ExampleCode code={typedFormCodeOf("Contact", "contactForm", "ListsForm")} />
+    </>
+  ),
+};
 
 // ---- Saved data
 
@@ -264,4 +280,11 @@ function SavedDataForm() {
 }
 
 /** Data from a server, options that load later, and fields that the app disables. */
-export const SavedData: Story = { render: () => <SavedDataForm /> };
+export const SavedData: Story = {
+  render: () => (
+    <>
+      <SavedDataForm />
+      <ExampleCode code={typedFormCodeOf("Profile", "profileForm", "SavedDataForm")} />
+    </>
+  ),
+};

@@ -220,6 +220,48 @@ To start with some items, use `patchControlValue`. `addItem` would count as a ch
 defineForm<Party>()({ /* … */ }).patchControlValue({ guests: [{ key: "first", controlValue: "" }] });
 ```
 
+### Custom HTML over a native element
+
+Sometimes the native element does everything you need, except look like your design. These hooks keep it in the page, hidden, and let any other tag use it. Its events are the native ones, so they work in any `<form>`, with or without `useTypedForm`.
+
+```tsx
+function UploadButton({ field }: { field?: InputElementProps }) {
+  const { elementProps, triggerProps, files, open } = useFileInput(field);
+  return (
+    <div>
+      <input {...elementProps} />
+      <button {...triggerProps} onClick={open}>{files[0]?.name ?? "Upload file"}</button>
+    </div>
+  );
+}
+
+<form onChange={…}><UploadButton /></form> // any form
+<UploadButton field={register("cv")} />     // useTypedForm, also with the `props` of an adapter
+```
+
+| Hook | Native element | Value | Actions |
+|---|---|---|---|
+| `useTextInput` | `text`, `search`, `password`, `email`, `url`, `tel` | `value` | `setValue` |
+| `useTextarea` | `<textarea>` | `value` | `setValue` |
+| `useNumberInput` | `number`, `range` | `value`, or `null` | `setValue`, `stepUp`, `stepDown` |
+| `useTimeInput` | `date`, `time`, `datetime-local`, `month`, `week` | `value` | `setValue`, `openPicker` |
+| `useColorInput` | `color` | `value` | `setValue`, `openPicker` |
+| `useFileInput` | `file` | `files` | `open`, `setFiles`, `clear` |
+| `useCheckbox` | `checkbox` | `checked` | `toggle`, `setChecked` |
+| `useRadio` | one `radio`: call it in the component of each option | `checked` | `select` |
+| `useSelect` | `<select>`, also with `multiple` | `value`, `values` | `setValue`, `toggle` |
+
+- **Render both.** `elementProps` goes on the native element, which is hidden, and `triggerProps` on what takes the focus. A `<select>` also needs its `<option>` elements.
+- **`triggerProps` can go on a container** with `tabIndex={-1}`, for something with several buttons. Then the field isn't touched while the focus moves inside.
+- **Write your `onClick` and your `role` after `triggerProps`.** If you need your own `onFocus` or `onBlur`, call the one in `triggerProps` too.
+- **Use a `<button>` when you can.** Another tag needs its own `tabIndex` and its keys.
+- **Pass the props in one prop**, like `field`. With React 18, a component doesn't receive a prop called `ref`.
+- **The actions do what a person could do:** nothing if the element is disabled or read only, and no event if the value doesn't change.
+
+The look of the browser's pickers can't change. To have your own calendar or palette, draw it and call `setValue` instead of `openPicker`.
+
+The examples of each one are in Storybook, in **Hooks**. What to know about them, and how to write your own pickers, is in **Guides/Element hooks**.
+
 ### A component without a native element
 
 Many selects, switches and date pickers have no `<input>` inside: they only call `onValueChange(value)`. Use `setValue` and `target` instead of `props`:
@@ -287,6 +329,7 @@ To try changes of `typed-form` before they are published, run `npm run build` in
 ```
 src/
   adapters.tsx      # The adapter of each element: how it's rendered, read and focused
+  elementHooks/     # The hooks for custom HTML over a native element, one per file, and what they share
   createFields.ts   # The component of each field
   props.ts          # The props of an element, from its connection in the core's FormStore
   useTypedForm.ts   # The hook

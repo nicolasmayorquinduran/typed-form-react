@@ -1,0 +1,87 @@
+import { Canvas, Markdown, Meta, Source } from "@storybook/addon-docs/blocks";
+import * as Stories from "./guide.stories";
+import { hookCodeOf } from "../codeOf";
+
+<Meta of={Stories} />
+
+# Element hooks
+
+These hooks keep a native element in the page, hidden, and let your own HTML use it. What the person does in your HTML changes the native element, with its native events. So it works in any `<form>`, with or without this library.
+
+Each one has its own examples in **Hooks**.
+
+<Markdown>{`
+| Hook | Native element | Value | Actions |
+|---|---|---|---|
+| \`useTextInput\` | \`text\`, \`search\`, \`password\`, \`email\`, \`url\`, \`tel\` | \`value\` | \`setValue\` |
+| \`useTextarea\` | \`<textarea>\` | \`value\` | \`setValue\` |
+| \`useNumberInput\` | \`number\`, \`range\` | \`value\`, or \`null\` | \`setValue\`, \`stepUp\`, \`stepDown\` |
+| \`useTimeInput\` | \`date\`, \`time\`, \`datetime-local\`, \`month\`, \`week\` | \`value\` | \`setValue\`, \`openPicker\` |
+| \`useColorInput\` | \`color\` | \`value\` | \`setValue\`, \`openPicker\` |
+| \`useFileInput\` | \`file\` | \`files\` | \`open\`, \`setFiles\`, \`clear\` |
+| \`useCheckbox\` | \`checkbox\` | \`checked\` | \`toggle\`, \`setChecked\` |
+| \`useRadio\` | one \`radio\`: call it in the component of each option | \`checked\` | \`select\` |
+| \`useSelect\` | \`<select>\`, also with \`multiple\` | \`value\`, \`values\` | \`setValue\`, \`toggle\` |
+`}</Markdown>
+
+## In any form
+
+`elementProps` goes on the native element, and `triggerProps` on what takes its place.
+
+<Source language="tsx" code={hookCodeOf("UploadButton")} />
+
+The `onChange` of the form gets the event:
+
+<Canvas of={Stories.InAnyForm} sourceState="none" />
+
+## With useTypedForm
+
+Give the component the `props` of an adapter, or what `register` returns. The rules, the errors and the focus on the first invalid field work as with any other element.
+
+<Source language="tsx" code={hookCodeOf("CustomInput")} />
+
+<Canvas of={Stories.WithTypedForm} sourceState="none" />
+
+## One option, or several
+
+`useRadio` is for one radio, so each option is a component. `useSelect` has every option in one.
+
+<Source language="tsx" code={hookCodeOf("Card", "PlanAdapter", "Menu")} />
+
+## Several buttons for one field
+
+<Source language="tsx" code={hookCodeOf("Stepper")} />
+
+## Your own pickers
+
+The browser doesn't let a page change the look of its calendar or its color picker. For that, draw yours and call `setValue` instead of `openPicker`. The native element stays the same, with its events.
+
+<Source language="tsx" code={hookCodeOf("DatePicker")} />
+
+<Canvas of={Stories.CustomPickers} sourceState="none" />
+
+`Popup` puts `triggerProps` on the button and the panel together, so the field isn't touched while the person chooses:
+
+<Source language="tsx" code={hookCodeOf("Popup")} />
+
+- **What the browser did is now yours:** the keys, the languages and closing the panel. On a phone, its own picker is often better.
+- **`setValue` takes days out of `min` and `max`**, like a person who writes them. Disable them in your calendar. In a typed form, the rules say that they're invalid.
+- **An `<input>` inside of your picker** sends its own events to the form. Stop them with `stopPropagation`, or use buttons.
+- **The window to choose files** is of the system: only its button can change.
+
+## Rules to follow
+
+- **Render both.** `elementProps` goes on the native element, which is hidden, and `triggerProps` on what takes the focus. A `<select>` also needs its `<option>` elements.
+- **`triggerProps` can go on a container** with `tabIndex={-1}`, for something with several buttons. Then the field isn't touched while the focus moves inside.
+- **Write your `onClick` and your `role` after `triggerProps`.** If you need your own `onFocus` or `onBlur`, call the one in `triggerProps` too.
+- **Use a `<button>` when you can.** Another tag needs its own `tabIndex` and its keys.
+- **Pass the props in one prop**, like `field`. With React 18, a component doesn't receive a prop called `ref`.
+- **The actions do what a person could do:** nothing if the element is disabled or read only, and no event if the value doesn't change.
+
+## Limitations
+
+- **`open` and `openPicker` need a click** or a key: the browser doesn't let a page open them by itself.
+- **The browser decides how its pickers look:** see [Your own pickers](#your-own-pickers). Some browsers don't have one for `month` and `week`.
+- **`setFiles` doesn't check `accept`**, and neither does the browser. In a typed form, the rules do.
+- **There is no hook for `type="hidden"`:** nobody edits it, and React has no `onChange` for it. Change it with `update`.
+- **Every radio can be reached with Tab.** The arrows choose another one, as in the native ones.
