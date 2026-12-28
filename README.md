@@ -1,14 +1,83 @@
 # typed-form-react
 
-Typed forms for React, built on [typed-form](https://github.com/nicolasmayorquinduran/typed-form). The core holds the form's state, its rules and its payload; this package connects it with the elements of the page.
+Tools to build forms in React with your own fields. There are two, and each one works without the other:
+
+| | What it does | Use it when |
+|---|---|---|
+| [**Element hooks**](#element-hooks) | connect your own HTML with a hidden native element: `useFileInput`, `useCheckbox`, `useSelect`… | you want a custom field, in any `<form>` |
+| [**Typed forms**](#typed-forms) | hold the values, the rules, the errors and the payload of a form: `defineForm`, `useTypedForm` | you want to manage a whole form, with its types inferred |
+
+A field made with an element hook also works in a typed form: see [Both together](#both-together).
 
 ```bash
 npm install @developing-out-of-curiosity-ts/typed-form-react
 ```
 
-It needs React 18 or later. `typed-form` comes with it, and everything it exports is exported here too.
+It needs React 18 or later. Typed forms are built on [typed-form](https://github.com/nicolasmayorquinduran/typed-form), which comes with it, and everything it exports is exported here too.
 
-## Use
+## Element hooks
+
+Sometimes the native element does everything you need, except look like your design. These hooks keep it in the page, hidden, and let any other tag use it. What the person does in your HTML changes the native element, with its native events.
+
+```tsx
+import type { ComponentPropsWithRef } from "react";
+import { useFileInput } from "@developing-out-of-curiosity-ts/typed-form-react";
+
+function UploadButton({ field }: { field?: ComponentPropsWithRef<"input"> }) {
+  const { elementProps, triggerProps, files, open } = useFileInput(field);
+  return (
+    <div>
+      <input {...elementProps} />
+      <button {...triggerProps} onClick={open}>{files[0]?.name ?? "Upload file"}</button>
+    </div>
+  );
+}
+```
+
+It's a normal field of the form, so its `onChange` and `FormData` see it:
+
+```tsx
+<form onChange={(event) => console.log(new FormData(event.currentTarget).get("cv"))}>
+  <UploadButton field={{ name: "cv", accept: ".pdf" }} />
+</form>
+```
+
+| Hook | Native element | Value | Actions |
+|---|---|---|---|
+| `useTextInput` | `text`, `search`, `password`, `email`, `url`, `tel` | `value` | `setValue` |
+| `useTextarea` | `<textarea>` | `value` | `setValue` |
+| `useNumberInput` | `number`, `range` | `value`, or `null` | `setValue`, `stepUp`, `stepDown` |
+| `useTimeInput` | `date`, `time`, `datetime-local`, `month`, `week` | `value` | `setValue`, `openPicker` |
+| `useColorInput` | `color` | `value` | `setValue`, `openPicker` |
+| `useFileInput` | `file` | `files` | `open`, `setFiles`, `clear` |
+| `useCheckbox` | `checkbox` | `checked` | `toggle`, `setChecked` |
+| `useRadio` | one `radio`: call it in the component of each option | `checked` | `select` |
+| `useSelect` | `<select>`, also with `multiple` | `value`, `values` | `setValue`, `toggle` |
+
+### Rules of the hooks
+
+- **Render both.** `elementProps` goes on the native element, which is hidden, and `triggerProps` on what takes the focus. A `<select>` also needs its `<option>` elements.
+- **`triggerProps` can go on a container** with `tabIndex={-1}`, for something with several buttons. Then the field isn't touched while the focus moves inside.
+- **Write your `onClick` and your `role` after `triggerProps`.** If you need your own `onFocus` or `onBlur`, call the one in `triggerProps` too.
+- **Use a `<button>` when you can.** Another tag needs its own `tabIndex` and its keys.
+- **Pass the props in one prop**, like `field`. With React 18, a component doesn't receive a prop called `ref`.
+- **The actions do what a person could do:** nothing if the element is disabled or read only, and no event if the value doesn't change.
+
+The look of the browser's pickers can't change. To have your own calendar or palette, draw it and call `setValue` instead of `openPicker`.
+
+The examples of each one are in Storybook, in **Hooks**. What to know about them, and how to write your own pickers, is in **Guides/Element hooks**.
+
+### Both together
+
+In a typed form, give the component what `register` returns, or the `props` of an [adapter](#your-own-components). The rules, the errors and the focus on the first invalid field work as with any other element.
+
+```tsx
+<UploadButton field={register("cv")} />
+```
+
+## Typed forms
+
+You define the form once, with an adapter, a payload and rules for each field. The types of the values come from the adapters.
 
 ```tsx
 import {
@@ -58,11 +127,13 @@ To use the components of your design system, see [Your own components](#your-own
 | `update(change)` | changes the form: `update((form) => form.reset())` |
 | `handleSubmit(onValid, onInvalid?)` | the `onSubmit` of the form. With errors, it touches every field and focuses the first invalid one |
 
-## Your own components
+### Your own components
 
 An adapter connects a component with the form. You extend one and write its `render`: the refs, the events and how the element is read are already done. The same guide, with working examples and its limitations, is in Storybook: **Guides/Custom adapters**.
 
-### Which one to extend
+If you only want other HTML over a native element, an [element hook](#element-hooks) is enough: it also works inside of `render`.
+
+#### Which one to extend
 
 | Your component has | Extend | `type` | `controlValue` |
 |---|---|---|---|
@@ -73,7 +144,7 @@ An adapter connects a component with the form. You extend one and write its `ren
 | several checkboxes | `ReactFieldsetAdapter` | `"checkbox"` | a list, with one item per option |
 | a list that grows | `ReactFieldsetAdapter` | the type of each item | a list |
 
-### What `render` receives
+#### What `render` receives
 
 | | |
 |---|---|
@@ -83,7 +154,7 @@ An adapter connects a component with the form. You extend one and write its `ren
 | `ui` | the props that you write in `<fields.email … />` |
 | `setValue(value)`, `target` | instead of `props`, for [a component without a native element](#a-component-without-a-native-element). Not in a fieldset |
 
-### An input, step by step
+#### An input, step by step
 
 Say that your design system has a `TextField` that names its props in its own way: `inputRef`, `isDisabled` and `errorText`.
 
@@ -124,7 +195,7 @@ class EmailField extends TextFieldAdapter<"email"> {
 }
 ```
 
-### Showing the errors
+#### Showing the errors
 
 `validationState` has the result of each rule. This gives the first message, once the person has left the field:
 
@@ -136,7 +207,7 @@ function errorOf(control: { isTouched: boolean; validationState: ValidationsStat
 }
 ```
 
-### Radios and checkboxes
+#### Radios and checkboxes
 
 Call `register` with the value of each option:
 
@@ -168,7 +239,7 @@ extras: {
 },
 ```
 
-### A list that grows
+#### A list that grows
 
 **1. Render `control.items`**, and call `register` with the key of each one. An item has its own control, with its own errors.
 
@@ -220,49 +291,7 @@ To start with some items, use `patchControlValue`. `addItem` would count as a ch
 defineForm<Party>()({ /* … */ }).patchControlValue({ guests: [{ key: "first", controlValue: "" }] });
 ```
 
-### Custom HTML over a native element
-
-Sometimes the native element does everything you need, except look like your design. These hooks keep it in the page, hidden, and let any other tag use it. Its events are the native ones, so they work in any `<form>`, with or without `useTypedForm`.
-
-```tsx
-function UploadButton({ field }: { field?: InputElementProps }) {
-  const { elementProps, triggerProps, files, open } = useFileInput(field);
-  return (
-    <div>
-      <input {...elementProps} />
-      <button {...triggerProps} onClick={open}>{files[0]?.name ?? "Upload file"}</button>
-    </div>
-  );
-}
-
-<form onChange={…}><UploadButton /></form> // any form
-<UploadButton field={register("cv")} />     // useTypedForm, also with the `props` of an adapter
-```
-
-| Hook | Native element | Value | Actions |
-|---|---|---|---|
-| `useTextInput` | `text`, `search`, `password`, `email`, `url`, `tel` | `value` | `setValue` |
-| `useTextarea` | `<textarea>` | `value` | `setValue` |
-| `useNumberInput` | `number`, `range` | `value`, or `null` | `setValue`, `stepUp`, `stepDown` |
-| `useTimeInput` | `date`, `time`, `datetime-local`, `month`, `week` | `value` | `setValue`, `openPicker` |
-| `useColorInput` | `color` | `value` | `setValue`, `openPicker` |
-| `useFileInput` | `file` | `files` | `open`, `setFiles`, `clear` |
-| `useCheckbox` | `checkbox` | `checked` | `toggle`, `setChecked` |
-| `useRadio` | one `radio`: call it in the component of each option | `checked` | `select` |
-| `useSelect` | `<select>`, also with `multiple` | `value`, `values` | `setValue`, `toggle` |
-
-- **Render both.** `elementProps` goes on the native element, which is hidden, and `triggerProps` on what takes the focus. A `<select>` also needs its `<option>` elements.
-- **`triggerProps` can go on a container** with `tabIndex={-1}`, for something with several buttons. Then the field isn't touched while the focus moves inside.
-- **Write your `onClick` and your `role` after `triggerProps`.** If you need your own `onFocus` or `onBlur`, call the one in `triggerProps` too.
-- **Use a `<button>` when you can.** Another tag needs its own `tabIndex` and its keys.
-- **Pass the props in one prop**, like `field`. With React 18, a component doesn't receive a prop called `ref`.
-- **The actions do what a person could do:** nothing if the element is disabled or read only, and no event if the value doesn't change.
-
-The look of the browser's pickers can't change. To have your own calendar or palette, draw it and call `setValue` instead of `openPicker`.
-
-The examples of each one are in Storybook, in **Hooks**. What to know about them, and how to write your own pickers, is in **Guides/Element hooks**.
-
-### A component without a native element
+#### A component without a native element
 
 Many selects, switches and date pickers have no `<input>` inside: they only call `onValueChange(value)`. Use `setValue` and `target` instead of `props`:
 
@@ -295,13 +324,13 @@ class DropdownAdapter extends ReactSelectAdapter<"select-one", DropdownUi> {
 
 - **Any value counts as an option**: the component decides which ones can be chosen.
 
-### Rules to follow
+#### Rules of the adapters
 
 - **Put `props` on the real element** (or `target`, if there is none), `ref` included. Without the `ref`, the form can't read the element or focus it.
 - **Create the adapter once, in the config.** Every form that uses it shares it, so it never keeps a value or an element.
 - **If you need your own `onBlur` or `onChange`**, call the one in `props` too.
 
-## Good to know
+### Good to know
 
 - **`noValidate`** goes on the `<form>`. Without it, the browser stops the submission and shows its own messages.
 - **Initial values:** `useTypedForm(userForm.patchControlValue(savedUser))`. Like in `useState`, only the first one counts. For data that arrives later, call `update((form) => form.patchControlValue(savedUser))`.

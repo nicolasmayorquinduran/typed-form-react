@@ -1,7 +1,7 @@
 {
   "name": "@developing-out-of-curiosity-ts/typed-form-react",
   "version": "0.2.0",
-  "description": "React hooks for typed forms, built on typed-form",
+  "description": "React tools for forms: hooks for custom fields over native elements, and typed forms built on typed-form",
   "license": "MIT",
   "repository": {
     "type": "git",
